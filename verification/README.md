@@ -1,5 +1,7 @@
 # Lean verification for the 18 December 2026 preprints
 
+**[GitHub Actions run #1](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/runs/50250746042) passed on 18 December 2026** in 21 min 45 s. The [workflow](../.github/workflows/verify.yml) used a fresh Linux runner with the required mathlib cache. It built the research libraries from source, checked theorem statements, audited axiom dependencies and replayed the proofs with the Lean kernel.
+
 Both preprints cite [the Lean sources at `2dd773e`](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/tree/2dd773ef04e4ae047fc5f60e07befc735feeea78/formal). The [preprint release](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/tree/7e6ec57f380714a3c15c8757569b36ff7ab7b5d8/preprints) and the [revision checked by GitHub Actions](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/tree/c8659faba1f3069ed62a77ff670eaae066b01efc/formal) share the same `formal/` Git tree, `b55a1b631194304d7c2afe68793e594140f6edb1`.
 
 ## What passed locally
@@ -17,9 +19,7 @@ The transcript lists 2,713 individual axiom reports. See the reports for [vacuum
 
 The checks apply to the Lean statements and their proofs. The [proof guide](../formal/README.md) explains their connection to the Letter. The spatial prescriptions in Theorems 2 and 3 of the longer preprint lie outside this formalization.
 
-## Independent check
-
-The [GitHub workflow](../.github/workflows/verify.yml) checks out the public sources on a fresh Linux runner. It downloads the required mathlib cache, builds the research libraries from source, audits their declarations and replays them with the Lean kernel. [View GitHub Actions run #1](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/runs/50250746042).
+## Reproduce the checks
 
 To reproduce the proof check, follow the [first build instructions](../formal/README.md#first-build). To verify the files, run these commands from the root of the checkout containing this record. The tree ID should match the one above, and the SHA-256 checks should pass for both PDFs and the transcript.
 
