@@ -1,0 +1,13 @@
+name = "tidal_letter"
+version = "0.1.0"
+defaultTargets = ["Tidal"]
+leanOptions = { autoImplicit = false, warningAsError = true }
+
+[[require]]
+name = "bianchi_ix"
+git = "https://github.com/l46430640-del/ERA-STATISTICS-FORMAL.git"
+rev = "d74c241819f896ab8d050b21ace80c8e90eabd9e"
+
+[[lean_lib]]
+name = "Tidal"
+moreLeanArgs = ["-j2"]
