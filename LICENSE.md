@@ -2,7 +2,7 @@
 
 ## Software and documentation
 
-The Lean sources, verification scripts and documentation in [formal](formal/) and the repository README are distributed under the [MIT License](formal/LICENSE). The [upstream copyright notice](formal/UPSTREAM-LICENSE.txt) applies to the adapted verification tools. Dependencies retain their respective licenses.
+The [Lean project](formal/), [verification workflow](.github/workflows/verify.yml), [verification records](verification/) and repository README are distributed under the [MIT License](formal/LICENSE). The [upstream copyright notice](formal/UPSTREAM-LICENSE.txt) applies to the adapted verification tools. Dependencies retain their respective licenses.
 
 ## Manuscripts
 

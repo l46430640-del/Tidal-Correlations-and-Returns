@@ -1,5 +1,7 @@
 # Tidal correlations and returns
 
+[![Verify Lean proofs](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/workflows/verify.yml)
+
 How long can two freely falling observers agree on the sequence of tidal events if no signal can pass between them? In a family of inhomogeneous vacuum cosmologies, the two records can agree forever. For typical small changes in the initial expansion, each additional decimal digit of precision buys about **0.97 more eras of agreement**.
 
 ## Preprints
@@ -12,6 +14,8 @@ Both manuscripts are dated 18 December 2026.
 The Lean library covers the mathematics of the Letter, including its End Matter, and the corresponding results in Sections 2–6 of the longer paper. The spatial prescriptions in Theorems 2 and 3 of the longer paper are outside this formalization.
 
 ## Lean proofs
+
+The [verification record](verification/README.md) links the proof revision cited in both papers to the GitHub Actions run, the local Lean transcript and checksums for the preprints.
 
 The [proof guide](formal/README.md) connects the equations and the figure in *How Long Tidal Histories Agree near a Vacuum Singularity* to Lean declarations. Start with the [existence theorem](formal/Tidal/Assembly/Main.lean#L147) for the common family of observations, the [limits for the disagreement fraction](formal/Tidal/Science/Quantitative.lean#L18), or the [strict warning threshold at one percent failure](formal/Tidal/Assembly/Steps.lean#L98).
 
