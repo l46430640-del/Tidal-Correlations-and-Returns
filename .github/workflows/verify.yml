@@ -1,0 +1,82 @@
+name: Verify Lean proofs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'formal/**'
+      - '.github/workflows/verify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, audit and replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+        working-directory: formal
+    env:
+      MATHLIB_NO_CACHE_ON_UPDATE: '1'
+      LEAN_NUM_THREADS: '4'
+    steps:
+      - name: Check out the public sources
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check sources, dependency pins and theorem links
+        run: python3 -B scripts/check_sources.py | tee "$RUNNER_TEMP/sources.txt"
+
+      - name: Install the Lean toolchain selected by formal/lean-toolchain
+        uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
+        with:
+          lake-package-directory: formal
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: false
+          use-github-cache: false
+
+      - name: Fetch the pinned dependencies and the required mathlib cache
+        run: |
+          lake env lean --version
+          python3 -B scripts/fetch_mathlib_cache.py
+
+      - name: Build Tidal with warnings treated as errors
+        run: lake --wfail build Tidal
+
+      - name: Check theorem statements and audit axiom dependencies
+        env:
+          LEAN_NUM_THREADS: '2'
+        run: |
+          lake env lean -DautoImplicit=false -DwarningAsError=true -j2 Audit.lean |
+            tee "$RUNNER_TEMP/audit.txt"
+
+      - name: Replay Tidal and its BianchiIX imports with the Lean kernel
+        env:
+          LEAN_NUM_THREADS: '1'
+        run: |
+          lake env lean -DautoImplicit=false -DwarningAsError=true -j1 --run Replay.lean |
+            tee "$RUNNER_TEMP/replay.txt"
+
+      - name: Record the verified revision and results
+        run: |
+          git diff --exit-code HEAD -- .
+          {
+            printf '## Lean verification passed\n\n'
+            printf 'Commit `%s`\n\n' "$GITHUB_SHA"
+            printf 'Git tree of `formal/`  `%s`\n\n' "$(git rev-parse HEAD:formal)"
+            printf 'The build treated warnings as errors. The recursive audit allowed only `propext`, `Classical.choice` and `Quot.sound`.\n\n'
+            printf '```text\n'
+            lean --version
+            cat "$RUNNER_TEMP/sources.txt"
+            grep -E '^(Tidal|BianchiIX):' "$RUNNER_TEMP/audit.txt"
+            grep '^Replayed ' "$RUNNER_TEMP/replay.txt"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
