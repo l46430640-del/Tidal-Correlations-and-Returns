@@ -38,20 +38,22 @@ private theorem slope_sq {b : Sky} (a : Mark) (x : ℝ) (hb : b.good) :
   unfold Sky.slope Sky.mass
   linarith only [ht,sq_nonneg (b.φ*sin x*((b.R/2+a.m^2*b.F x)*b.P + b.L a x*a.m*b.J))]
 
-private theorem radial_sq (ht : o.a ≤ t) (a : Mark) (x : ℝ) :
-    ((back o t).slope a x)^2 ≤
-      (back o t).mass a x*((1+4*a.m^2)*(o.n t*o.h t)^2) := by
-  apply (slope_sq a x (back_good ht)).trans
-  have he : o.φ t*(o.j t^2+o.p t^2) ≤ 4*(o.n t*o.h t)^2 := by
-    have hi := o.constraint ht
-    unfold Orbit.e at hi
-    have hg : o.φ t + (o.j t^2+o.p t^2) ≤ 4*(o.n t*o.h t) := by
-      linarith only [hi,sq_nonneg (o.n t)]
-    have hi' := pow_le_pow_left₀ (by have := o.φpos ht; positivity) hg 2
-    linarith only [hi',sq_nonneg (o.φ t-(o.j t^2+o.p t^2))]
-  apply mul_le_mul_of_nonneg_left _ (mass_pos a x (back_good ht)).le
-  change (1/4+a.m^2)*o.φ t*(o.j t^2+o.p t^2) ≤ _
-  linarith only [mul_le_mul_of_nonneg_left he (show 0 ≤ (1:ℝ)/4+a.m^2 by positivity)]
+/-- The wave energy and the oscillating part of the connection use
+the same part of the constraint. -/
+theorem coupled (ht : o.a ≤ t) {z : ℝ}
+    (hz : z^2 ≤ o.n t^2*(4*o.n t^2+2*o.φ t)) :
+    o.φ t*(o.j t^2+o.p t^2)+z^2 ≤ 4*(o.n t*o.h t)^2 := by
+  have hs : 4*(o.n t*o.h t) = 4*o.n t^2+o.e t+o.φ t := by
+    linarith only [o.constraint ht]
+  have he := congrArg (fun x : ℝ => x^2) hs
+  have hh := sq_nonneg (o.e t-o.φ t)
+  unfold Orbit.e at he hh
+  linarith only [he,hz,hh,sq_nonneg (o.n t*o.p t),sq_nonneg (o.n t*o.j t)]
+
+theorem twist_wave (ht : o.a ≤ t) : o.φ t*(o.j t^2+o.p t^2) ≤ 4*(o.n t*o.h t)^2 := by
+  have := o.φpos ht
+  simpa only [zero_pow (by decide : 2 ≠ 0),add_zero] using
+    coupled (z := 0) ht (by rw [zero_pow (by decide : 2 ≠ 0)]; positivity)
 
 private theorem combined {d w v f A B ρ : ℝ} (hw : 0 < w) (he : w^2 = ρ^2+v)
     (hv : 0 < v) (ha : d^2 ≤ v*A) (hb : f^2 ≤ B) :
@@ -65,27 +67,25 @@ private theorem combined {d w v f A B ρ : ℝ} (hw : 0 < w) (he : w^2 = ρ^2+v)
     (show 0 ≤ ρ^2+v by positivity),mul_le_mul_of_nonneg_left hb
     (show 0 ≤ v*(ρ^2+v) by positivity)]
 
-def gain (m : ℝ) := √(1+8*m^2)
+def gain (m : ℝ) := √(1+4*m^2)
 
 theorem impulse (ht : o.a ≤ t) (a : Mark) (x ρ : ℝ) {z : ℝ}
-    (hz : |z| ≤ 2*o.n t*o.h t) :
+    (hz : z^2 ≤ o.n t^2*(4*o.n t^2+2*o.φ t)) :
     |(back o t).force a x ρ - a.m*z*sin x*(ρ/(back o t).W a x ρ)| ≤ gain a.m*(o.n t*o.h t) := by
   have hb := back_good ht
-  have hq : (a.m*z*sin x)^2 ≤ 4*a.m^2*(o.n t*o.h t)^2 := by
+  have hq : (a.m*z*sin x)^2 ≤ a.m^2*z^2 := by
     rw [mul_pow,mul_pow]
-    refine (mul_le_of_le_one_right (by positivity) (show sin x^2 ≤ 1 from
-      by linarith [sin_sq_add_cos_sq x,sq_nonneg (cos x)])).trans ?_
-    have he := pow_le_pow_left₀ (abs_nonneg _) hz 2
-    rw [sq_abs] at he
-    linarith only [mul_le_mul_of_nonneg_left he (sq_nonneg a.m)]
+    exact mul_le_of_le_one_right (by positivity)
+      (by linarith only [sin_sq_add_cos_sq x,sq_nonneg (cos x)])
   refine (combined (W_pos a x ρ hb) (W_sq a x ρ hb) (mass_pos a x hb)
-    (radial_sq ht a x) hq).trans_eq ?_
+    (slope_sq a x hb) hq).trans ?_
+  change √((1/4+a.m^2)*o.φ t*(o.j t^2+o.p t^2)+a.m^2*z^2) ≤ _
   have hn := o.npos ht
   have hh := o.hpos ht
-  rw [← add_mul,Real.sqrt_mul (by positivity),sqrt_sq (by positivity)]
   unfold gain
-  congr 2
-  ring
+  rw [← Real.sqrt_sq (show 0 ≤ o.n t*o.h t by positivity),← Real.sqrt_mul (by positivity)]
+  exact Real.sqrt_le_sqrt (by
+    linarith only [twist_wave ht,mul_le_mul_of_nonneg_left (coupled ht hz) (sq_nonneg a.m)])
 
 end
 end Tidal.Scattering

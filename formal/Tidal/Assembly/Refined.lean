@@ -9,17 +9,19 @@ open scoped ENNReal
 variable {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ}
   {N : Assembly δ d C σ u S} {f : ℕ → ℕ → ℝ}
 
-theorem Lag.allow (hg : N.Lag) {a : S} {U P Q : Set ℝ} {u α : ℝ}
+theorem Lag.allowFor (hg : N.Lag) {a : S} {U P : Set ℝ} {u α : ℝ}
     (hU : U ⊆ N.changes a) (hu : RightFull U) (hp : 0 ≤ u)
-    (hQ : ∀ r ∈ Ioc (0:ℝ) (1/100000), volume (Ioo 0 r ∩ Q) ≤ ENNReal.ofReal (u*r))
-    (hP : ∀ L : ℕ, ∀ᶠ ε in 𝓝[U] 0, (N.positions a ε).1 ≤ (N.positions a ε).2+L →
+    (hs : ∀ L : ℕ, ∃ Q : Set ℝ,
+      (∀ r ∈ Ioc (0:ℝ) (1/100000), volume (Ioo 0 r ∩ Q) ≤ ENNReal.ofReal (u*r)) ∧
+      ∀ᶠ ε in 𝓝[U] 0, (N.positions a ε).1 ≤ (N.positions a ε).2+L →
       ε ∉ Q → ε ∈ P) (hα : 0 < α) :
     ∀ᶠ r in 𝓝[>] (0:ℝ), volume (Ioo 0 r ∩ Pᶜ) ≤ ENNReal.ofReal ((u+α)*r) := by
   have hq := (tendsto_pow_atTop_nhds_zero_of_lt_one
     (by norm_num : (0:ℝ) ≤ 13/20) (by norm_num : (13/20:ℝ) < 1)).const_mul 19
   rw [mul_zero] at hq
   obtain ⟨j,hj⟩ := (hq.eventually_le_const (half_pos hα)).exists
-  have hv := eventually_nhdsWithin_iff.mp (hP (j+2))
+  obtain ⟨Q,hQ,hP⟩ := hs (j+2)
+  have hv := eventually_nhdsWithin_iff.mp hP
   obtain ⟨t,ht,ht'⟩ := mem_nhdsGT_iff_exists_Ioo_subset.mp
     (hv.filter_mono nhdsWithin_le_nhds)
   filter_upwards [self_mem_nhdsWithin,hu.eventually_le_const (half_pos hα),
@@ -47,6 +49,14 @@ theorem Lag.allow (hg : N.Lag) {a : S} {U P Q : Set ℝ} {u α : ℝ}
   rw [← ENNReal.ofReal_add (by positivity) (by positivity),
     ← ENNReal.ofReal_add (by positivity) (by positivity)]
   exact le_of_eq (congrArg ENNReal.ofReal (by ring))
+
+theorem Lag.allow (hg : N.Lag) {a : S} {U P Q : Set ℝ} {u α : ℝ}
+    (hU : U ⊆ N.changes a) (hu : RightFull U) (hp : 0 ≤ u)
+    (hQ : ∀ r ∈ Ioc (0:ℝ) (1/100000), volume (Ioo 0 r ∩ Q) ≤ ENNReal.ofReal (u*r))
+    (hP : ∀ L : ℕ, ∀ᶠ ε in 𝓝[U] 0, (N.positions a ε).1 ≤ (N.positions a ε).2+L →
+      ε ∉ Q → ε ∈ P) (hα : 0 < α) :
+    ∀ᶠ r in 𝓝[>] (0:ℝ), volume (Ioo 0 r ∩ Pᶜ) ≤ ENNReal.ofReal ((u+α)*r) :=
+  hg.allowFor hU hu hp (fun L => ⟨Q,hQ,hP L⟩) hα
 
 /-- At fixed warning the loss bound is controlled by the largest
 probability of a word with k ones, independently of its length. -/

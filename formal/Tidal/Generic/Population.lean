@@ -1,6 +1,6 @@
 import Tidal.Generic.Law
 import Tidal.Liouville.Labels
-import Tidal.Uniqueness.Torus
+import Tidal.Uniqueness.Injective
 
 open Set Filter Topology Real
 namespace Tidal.Generic
@@ -18,24 +18,17 @@ namespace Later
 variable (h : Later o w t)
 include h
 
-theorem faithful (ht : Data.Tail w C) (m : Mark) : Function.Injective (Liouville.endpoint o m) := by
-  intro p q hpq
-  rw [← h.endpoint_shift ht p,← h.endpoint_shift ht q] at hpq
-  exact sheet_inj m (chart o 0) h.time (Uniqueness.injective ht h.start m hpq)
-
 theorem settlement (ht : Data.Tail w C) : Uniqueness.Terminal o := by
-  refine ⟨h.zero,?_,?_,fun m p => (h.lift ht m p).1,h.faithful ht⟩
-  · refine unshift (t := t) ((Liouville.vanishes_n ht).congr' ?_)
-    filter_upwards [eventually_ge_atTop (0:ℝ)] with s hs
-    rw [← chart_n (h.start.le.trans hs),h.translate hs,
-      chart_n (h.zero.le.trans (add_nonneg hs h.time))]
-    rfl
   have hh : ∃ l, Tendsto (shift t (Uniqueness.horizon o)) atTop (𝓝 l) := by
     apply Uniqueness.limits ht h.start one_pos
     intro s hs
     refine ⟨_,(Uniqueness.dhorizon h.zero (add_nonneg hs h.time)).comp_add_const s t,?_⟩
     rw [one_mul,h.area hs,abs_of_pos (o.rpos (h.zero.le.trans (add_nonneg hs h.time)))]
-  exact hh.imp fun _ hl => unshift hl
+  obtain ⟨l,hl⟩ := hh
+  exact (show Optical.Travel o l from ⟨h.zero,unshift hl⟩).terminal
+
+theorem faithful (ht : Data.Tail w C) (m : Mark) : Function.Injective (Liouville.endpoint o m) :=
+  (h.settlement ht).faithful m
 
 end Later
 

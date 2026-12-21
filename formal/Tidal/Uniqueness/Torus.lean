@@ -70,11 +70,6 @@ theorem Terminal.torus (h : Terminal o) {d e f g : StateAt}
     (he : g = shift e α β k) : f = shift d α β k :=
   h.one_to_one (he ▸ hf) (shifted h.zero hd α β k)
 
-theorem torus (h : Tail o C) (h0 : o.a = 0) {d e f g : StateAt}
-    (hd : Ends o c d e) (hf : Ends o c f g) (α β : ℝ) (k : ℤ)
-    (he : g = shift e α β k) : f = shift d α β k :=
-  (Terminal.of_tail h h0).torus hd hf α β k he
-
 theorem initial (h0 : o.a = 0) (c : ℝ) (d : StateAt) :
     let p := track o c d
     let a := mark o c d.m d.k
@@ -100,9 +95,6 @@ theorem Terminal.unique_limit (h : Terminal o) (c : ℝ) (d : StateAt) :
   have hm : n = m := hf.1.symm.trans he.1
   have hk : l = k := hf.2.1.symm.trans he.2.1
   rw [hx,hy,hm,hk,hs]
-
-theorem unique_limit (h : Tail o C) (h0 : o.a = 0) (c : ℝ) (d : StateAt) :
-    ∃! e, Ends o c d e := (Terminal.of_tail h h0).unique_limit c d
 
 end
 end Tidal.Uniqueness

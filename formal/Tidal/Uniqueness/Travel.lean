@@ -1,4 +1,4 @@
-import Tidal.Uniqueness.Injective
+import Tidal.Duration.Schedule
 
 open Set Filter Topology Real
 namespace Tidal.Uniqueness
@@ -160,12 +160,7 @@ structure Terminal (o : Orbit) : Prop where
   arrives : ∀ a p, Tendsto (path o a p) atTop (𝓝 (endpoint o a p))
   faithful : ∀ a, Function.Injective (endpoint o a)
 
-theorem Terminal.of_tail (h : Tail o C) (h0 : o.a = 0) : Terminal o :=
-  ⟨h0,vanishes_n h,limits h h0 one_pos (fun _ ht => ⟨_,dhorizon h0 ht,by
-    rw [one_mul,abs_of_pos (o.rpos (h0.le.trans ht))]⟩),
-    fun a p => (arrival h h0 a p).tends,injective h h0⟩
-
-theorem Terminal.bound (h : Terminal o) {l : ℝ} (hl : Tendsto (horizon o) atTop (𝓝 l))
+theorem horizon_bound (h : o.a = 0) {l : ℝ} (hl : Tendsto (horizon o) atTop (𝓝 l))
     {f : ℝ → ℝ} {K : ℝ} (hf : ∀ t ≥ 0, ∃ v, HasDerivAt f v t ∧ |v| ≤ K*o.R t) :
     ∃ L, Tendsto f atTop (𝓝 L) ∧ ∀ t ≥ 0, |f t-L| ≤ K*(l-horizon o t) := by
   have hg := (hl.const_sub l).const_mul K
@@ -176,7 +171,12 @@ theorem Terminal.bound (h : Terminal o) {l : ℝ} (hl : Tendsto (horizon o) atTo
   intro u hu
   have hu' := hs.trans hu.1
   obtain ⟨v,hv,he⟩ := hf _ hu'
-  exact ⟨_,_,hv,((dhorizon h.zero hu').const_sub l).const_mul K,by simpa using he⟩
+  exact ⟨_,_,hv,((dhorizon h hu').const_sub l).const_mul K,by simpa using he⟩
+
+theorem Terminal.bound (h : Terminal o) {l : ℝ} (hl : Tendsto (horizon o) atTop (𝓝 l))
+    {f : ℝ → ℝ} {K : ℝ} (hf : ∀ t ≥ 0, ∃ v, HasDerivAt f v t ∧ |v| ≤ K*o.R t) :
+    ∃ L, Tendsto f atTop (𝓝 L) ∧ ∀ t ≥ 0, |f t-L| ≤ K*(l-horizon o t) :=
+  horizon_bound h.zero hl hf
 
 end
 end Tidal.Uniqueness

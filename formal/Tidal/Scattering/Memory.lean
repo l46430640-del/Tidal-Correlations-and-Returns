@@ -13,19 +13,6 @@ variable {o : Orbit} {c t : ℝ}
 
 def offset (o : Orbit) (c : ℝ) := c-2*o.h o.a
 
-theorem profile_le (ht : o.a ≤ t) (x : ℝ) :
-    3/2*o.n t ≤ 2*o.h t-o.p t*cos x ∧ 2*o.h t-o.p t*cos x ≤ 3*o.h t := by
-  have hu : |o.p t*cos x| ≤ |o.p t| := by
-    rw [abs_mul]
-    exact mul_le_of_le_one_right (abs_nonneg _) (abs_cos_le_one _)
-  constructor
-  · apply le_of_mul_le_mul_left _ (o.npos ht)
-    have he := o.constraint ht
-    unfold Orbit.e at he
-    linarith only [he,sq_nonneg (|o.p t|-o.n t),sq_abs (o.p t),sq_nonneg (o.j t),o.φpos ht,
-      mul_le_mul_of_nonneg_left ((le_abs_self _).trans hu) (o.npos ht).le]
-  linarith only [(neg_le_abs _).trans hu,o.p_lt ht]
-
 namespace FinalGauge
 variable (g : FinalGauge o c)
 
@@ -43,32 +30,37 @@ theorem dmemory (ht : o.a ≤ t) (x : ℝ) :
   unfold shear offset
   ring
 
-theorem memory_bounds (ht : o.a ≤ t) (x : ℝ) :
-    3/2*o.n t^2 ≤ g.memory t x ∧ g.memory t x ≤ 6*o.n t*o.h t := by
-  have hl := ((lapse_limit o).pow 2).const_mul (3/2)
-  have hh := ((lapse_limit o).const_mul 6).mul o.h_zero
-  norm_num at hl hh
-  constructor
-  · have he : ∀ u ≥ t, g.memory u x-g.memory t x ≤ 3/2*o.n u^2-3/2*o.n t^2 := by
-      intro u hu
-      apply deriv_compare (f := fun v => g.memory v x) (g := fun v => 3/2*o.n v^2) hu
-      intro v hv
-      have hs := ht.trans hv.1
-      refine ⟨_,_,g.dmemory hs x,(((o.flow _ hs).hn).pow 2).const_mul (3/2),?_⟩
-      norm_num
-      linarith only [mul_le_mul_of_nonneg_right (profile_le hs x).1 (o.φpos hs).le]
-    simpa using le_of_tendsto_of_tendsto ((g.memory_end x).sub_const _) (hl.sub_const _)
-      ((eventually_ge_atTop t).mono he)
-  have he : ∀ u ≥ t, 6*o.n u*o.h u-6*o.n t*o.h t ≤ g.memory u x-g.memory t x := by
+theorem mean_identity (ht : o.a ≤ t) : g.memory t (π/2) = impulseMean o t := by
+  have he := (g.memory_end (π/2)).sub (mean_zero o)
+  rw [sub_zero] at he
+  have hi : |g.memory t (π/2)-impulseMean o t-0| ≤ 0 := by
+    apply future_bound (g := fun _ => 0) he (.of_forall fun _ => le_rfl)
     intro u hu
-    apply deriv_compare (f := fun v => 6*o.n v*o.h v) (g := fun v => g.memory v x) hu
-    intro v hv
-    have hs := ht.trans hv.1
-    refine ⟨_,_,(((o.flow _ hs).hn).const_mul 6).mul (o.dh hs),g.dmemory hs x,?_⟩
-    linarith only [mul_le_mul_of_nonneg_right (profile_le hs x).2 (o.φpos hs).le,
-      mul_nonneg (o.npos hs).le (sq_nonneg (o.j v))]
-  simpa using le_of_tendsto_of_tendsto (hh.sub_const _) ((g.memory_end x).sub_const _)
-    ((eventually_ge_atTop t).mono he)
+    have hv := ht.trans hu
+    refine ⟨_,_,(g.dmemory hv _).sub (dmean hv),hasDerivAt_const u _,?_⟩
+    rw [cos_pi_div_two,mul_zero,sub_zero,neg_mul,sub_self,abs_zero,neg_zero]
+  rw [sub_zero,abs_nonpos_iff,sub_eq_zero] at hi
+  exact hi
+
+theorem identity (ht : o.a ≤ t) (x : ℝ) :
+    g.memory t x = impulseMean o t+(waveA o t-g.wave)*cos x := by
+  rw [← g.mean_identity ht]
+  unfold memory A₁ first
+  rw [cos_pi_div_two]
+  ring
+
+theorem relative (ht : o.a ≤ t) (x : ℝ) :
+    impulseMean o t/2 ≤ g.memory t x ∧ g.memory t x ≤ 3/2*impulseMean o t := by
+  have hh : |(waveA o t-g.wave)*cos x| ≤ impulseMean o t/2 := by
+    rw [abs_mul]
+    exact (mul_le_of_le_one_right (abs_nonneg _) (abs_cos_le_one x)).trans (g.wave_bound ht)
+  rw [g.identity ht]
+  exact ⟨by linarith only [(abs_le.mp hh).1],by linarith only [(abs_le.mp hh).2]⟩
+
+theorem memory_bounds (ht : o.a ≤ t) (x : ℝ) :
+    2*o.n t^2 ≤ g.memory t x ∧ g.memory t x ≤ 6*o.n t*o.h t := by
+  obtain ⟨hl,hu⟩ := g.relative ht x
+  exact ⟨by linarith only [hl,(mean_bounds ht).1],by linarith only [hu,(mean_bounds ht).2]⟩
 
 theorem kick {m k : ℝ} {p : ℝ → Plane} (hp : Flight o (mark o c m k) p) :
     ∃ r, Tendsto (fun t => p t 1) atTop (𝓝 r) ∧ ∀ t ≥ 0,
@@ -79,7 +71,44 @@ theorem kick {m k : ℝ} {p : ℝ → Plane} (hp : Flight o (mark o c m k) p) :
   unfold transverse memory A₂
   ring
 
+include g in
+/-- A reading at the current time, independent of the values of
+both connection potentials at the singularity. -/
+theorem local_error {m k : ℝ} {p : ℝ → Plane} (hp : Flight o (mark o c m k) p) :
+    ∃ r, Tendsto (fun t => p t 1) atTop (𝓝 r) ∧ ∀ t ≥ 0,
+      |p t 1-r-2*o.n t*(k-offset o c*m)+m*impulseMean o t| ≤
+        gain m*(o.R t*o.h t)+|m| *|cos (p t 0)| *o.n t*√(4*o.n t^2+2*o.φ t) := by
+  obtain ⟨r,hr,he⟩ := g.kick hp
+  refine ⟨r,hr,fun t ht => ?_⟩
+  have hv := hp.zero.le.trans ht
+  have hn := o.npos hv
+  have hd := o.φpos hv
+  have hh := he t ht
+  rw [g.identity hv] at hh
+  have hw : |waveA o t-g.wave| ≤ o.n t*√(4*o.n t^2+2*o.φ t) := by
+    rw [← sq_le_sq₀ (abs_nonneg _) (by positivity),sq_abs,mul_pow,sq_sqrt (by positivity)]
+    exact g.wave_square hv
+  have hb := mul_le_mul_of_nonneg_left hw (mul_nonneg (abs_nonneg m) (abs_nonneg (cos (p t 0))))
+  rw [← abs_mul,← abs_mul] at hb
+  rw [← abs_mul]
+  rw [abs_le] at hb hh ⊢
+  constructor <;> linarith only [hb,hh]
+
 end FinalGauge
+
+theorem correction {m k : ℝ} {p : ℝ → Plane} (hp : Flight o (mark o c m k) p) :
+    ∃ r, Tendsto (fun t => p t 1) atTop (𝓝 r) ∧ ∀ t ≥ 0,
+      |p t 1-r-2*o.n t*(k-offset o c*m)| ≤ (gain m*o.R t + 6*|m| *o.n t)*o.h t := by
+  obtain ⟨g⟩ := exists_gauge hp.zero c
+  obtain ⟨r,hr,he⟩ := g.kick hp
+  refine ⟨r,hr,fun t ht => ?_⟩
+  have hv := hp.zero.le.trans ht
+  obtain ⟨hl,hu⟩ := g.memory_bounds hv (p t 0)
+  have hh := mul_le_mul_of_nonneg_left hu (abs_nonneg m)
+  rw [← abs_of_nonneg ((by positivity : 0 ≤ 2*o.n t^2).trans hl),← abs_mul] at hh
+  have hh' := he t ht
+  rw [abs_le] at hh hh' ⊢
+  constructor <;> linarith only [hh,hh']
 
 end
 end Tidal.Scattering

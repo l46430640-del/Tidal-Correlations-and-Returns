@@ -52,40 +52,24 @@ theorem flow (hp : Flight o a p) (hm : a.m = 0) (hk : a.k = 0) (ht : 0 ≤ t) :
   simp only [vertical]
   field_simp
 
-theorem vertical_small (h : Tail o C) (hp : Flight o a p) (hp' : Arrives o a p q)
-    (hm : a.m = 0) (hk : a.k = 0) (hz : q 1 = 0) (ht : 0 ≤ t) :
-    |vertical o p t| ≤ 2*budget o t := by
-  let g (s : ℝ) := 2*budget o s*scale o s
-  have he (s : ℝ) (hs : t ≤ s) : |p t 1-p s 1| ≤ g t-g s := by
-    apply variation (f := fun s => p s 1) hs
-    intro u hu
-    have hv := ht.trans hu.1
-    have hx := hp.zero.le.trans hv
-    have ha := scale_pos hx
-    have hr := o.rpos hx
-    have hf := exp_pos (-(o.T u/2))
-    refine ⟨_,_,(flow hp hm hk hv).2.1,
-      ((dbudget hx).const_mul 2).mul (dscale hx),?_⟩
-    rw [abs_mul,abs_mul,abs_neg,abs_of_pos ha,abs_of_pos hr]
-    refine (mul_le_of_le_one_right (mul_pos hr ha).le (push_le ..)).trans ?_
-    unfold budget reach
-    linarith only [mul_le_mul_of_nonneg_right (h.speed hx) ha.le,
-      mul_le_mul_of_nonneg_right (growth_le hx) (mul_pos hf ha).le]
-  have hg : Tendsto g atTop (𝓝 0) := by
-    have hu := ((vanishes_budget o).const_mul 2).mul_const 2
-    rw [mul_zero,zero_mul] at hu
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hu ?_ ?_
-    · exact (eventually_ge_atTop o.a).mono fun _ hs =>
-        (mul_pos (mul_pos two_pos (reach_pos _)) (scale_pos hs)).le
-    exact (eventually_ge_atTop o.a).mono fun _ hs =>
-      mul_le_mul_of_nonneg_left (scale_le h hs) (mul_pos two_pos (reach_pos _)).le
-  have h1 := le_of_tendsto_of_tendsto
-    (((tendsto_pi_nhds.mp hp'.tends 1).const_sub (p t 1)).abs) (hg.const_sub (g t))
-    ((eventually_ge_atTop t).mono he)
-  rw [hz,sub_zero,sub_zero] at h1
-  rw [vertical,abs_div,abs_of_pos (scale_pos (hp.zero.le.trans ht)),
-    div_le_iff₀ (scale_pos (hp.zero.le.trans ht))]
-  exact h1
+theorem red_lower (hp : Tendsto p atTop (𝓝 q)) (hz : sin (q 0) ≠ 0) (o : Orbit) :
+    ∃ D > (0:ℝ), ∀ᶠ t in atTop,
+      1 ≤ D*red (o.s t) (p t 0) (vertical o p t) := by
+  have he : |cos (q 0)| < 1 := by
+    rw [← sq_lt_sq₀ (abs_nonneg _) zero_le_one,sq_abs]
+    linarith only [sin_sq_add_cos_sq (q 0),sq_pos_of_ne_zero hz]
+  obtain ⟨k,hk,hk'⟩ := exists_between he
+  have hh := sub_pos.mpr hk'
+  refine ⟨1/√(1-k),by positivity,?_⟩
+  have hl := (continuous_cos.continuousAt.tendsto.comp (tendsto_pi_nhds.mp hp 0)).abs
+  filter_upwards [hl.eventually_le_const hk] with t ht
+  have hb : |cos (p t 0)| ≤ k := ht
+  have ht' : cos (p t 0)*tanh (o.s t) ≤ k := (le_abs_self (cos (p t 0)*tanh (o.s t))).trans (by
+    rw [abs_mul]
+    exact (mul_le_of_le_one_right (abs_nonneg _) (abs_tanh (o.s t)).le).trans hb)
+  rw [one_div,le_inv_mul_iff₀ (by positivity),mul_one]
+  apply sqrt_le_sqrt
+  linarith only [ht',sq_nonneg (vertical o p t)]
 
 end
 end Tidal.Uniqueness

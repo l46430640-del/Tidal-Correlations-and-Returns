@@ -43,9 +43,9 @@ theorem red_change (s x y u v : ℝ) : |red s x u-red s y v| ≤ |x-y|+|u-v| := 
   exact add_le_add (abs_change (du s x) (speed_le s x) u v)
     (abs_change (fun z => dx s z v) (fun z => push_le s z v) x y)
 
-theorem quotient (s x y u v : ℝ) {a b : ℝ}
+theorem quotient (s x y u v : ℝ) {D a b : ℝ} (hD : 0 < D) (h : 1 ≤ D*red s x u)
     (hb : |b/red s y v| ≤ 1) (ha : |a-b| ≤ |x-y|+|u-v|) :
-    |a/red s x u-b/red s y v| ≤ 4*cosh s*(|x-y|+|u-v|) := by
+    |a/red s x u-b/red s y v| ≤ 2*D*(|x-y|+|u-v|) := by
   have hh := red_pos s x u
   have hj := red_pos s y v
   have hl : |a/red s x u-b/red s y v| * red s x u ≤ 2*(|x-y|+|u-v|) := by
@@ -54,12 +54,12 @@ theorem quotient (s x y u v : ℝ) {a b : ℝ}
     apply (abs_sub _ _).trans
     rw [abs_mul]
     linarith only [ha,mul_le_mul hb (red_change s x y u v) (abs_nonneg _) zero_le_one]
-  linarith only [mul_le_mul_of_nonneg_left hl (cosh_pos s).le,
-    mul_le_mul_of_nonneg_left (inverse s x u) (abs_nonneg (a/red s x u-b/red s y v))]
+  linarith only [mul_le_mul_of_nonneg_left hl hD.le,
+    mul_le_mul_of_nonneg_left h (abs_nonneg (a/red s x u-b/red s y v))]
 
-theorem push_change (s x y u v : ℝ) :
-    |push s x u-push s y v| ≤ 4*cosh s*(|x-y|+|u-v|) := by
-  apply quotient s x y u v (push_le s y v)
+theorem push_change (s x y u v : ℝ) {D : ℝ} (hD : 0 < D) (h : 1 ≤ D*red s x u) :
+    |push s x u-push s y v| ≤ 2*D*(|x-y|+|u-v|) := by
+  apply quotient s x y u v hD h (push_le s y v)
   rw [← sub_div,← sub_mul,abs_div,abs_of_pos (by norm_num : (0:ℝ)<2),abs_mul]
   linarith only [mul_le_of_le_one_right (abs_nonneg (sin x-sin y)) (abs_tanh s).le,
     abs_sin_sub_sin_le x y,abs_nonneg (x-y),abs_nonneg (u-v)]

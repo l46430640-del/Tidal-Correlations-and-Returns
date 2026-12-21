@@ -13,13 +13,13 @@ normalization is a sum of stationary probabilities, not an empirical fit. -/
 
 open Letter
 
-def count {A C x y : ℝ} (b : Logbook A C x) (c : Logbook A C y)
+def count {A C A' C' x y : ℝ} (b : Logbook A C x) (c : Logbook A' C' y)
     (w : ℕ → ℝ) (n : ℕ) : ℕ :=
   ((Finset.range n).filter fun i => |residuals b c i| ≤ w i).card
 
 def expected (w : ℕ → ℝ) (n : ℕ) := ∑ i ∈ Finset.range n, probability (w i)
 
-variable {w : ℕ → ℝ} {A C x y : ℝ}
+variable {w : ℕ → ℝ} {A C A' C' x y : ℝ}
 
 structure Reliable (w : ℕ → ℝ) (q : Pair) : Prop where
   edges : clear w q
@@ -32,7 +32,7 @@ theorem reliable (hw : ∀ i, w i ∈ I) : ∀ᵐ q ∂area, Reliable w q := by
     filter_upwards [clear_ae w,Mixing.strong hg h] with q hq ht using ⟨hq,fun _ => ht⟩
   filter_upwards [clear_ae w] with q hq using ⟨hq,fun ht => (h ht).elim⟩
 
-variable (r : Reliable w (x,y)) (hw : ∀ i, w i ∈ I) (b : Logbook A C x) (c : Logbook A C y)
+variable (r : Reliable w (x,y)) (hw : ∀ i, w i ∈ I) (b : Logbook A C x) (c : Logbook A' C' y)
 include r hw
 
 theorem Reliable.discrepancy :

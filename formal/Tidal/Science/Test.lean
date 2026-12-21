@@ -6,8 +6,8 @@ noncomputable section
 open Turn Shadow Pulse BianchiIX MeasureTheory Entropy Deviation Crossover
 open scoped ENNReal Classical
 
-variable {x y A C a η : ℝ} {s t : Ranks.Alignment} {w : ℕ → ℝ}
-variable (b : Logbook A C x) (c : Logbook A C y)
+variable {x y A C A' C' a η : ℝ} {s t : Ranks.Alignment} {w : ℕ → ℝ}
+variable (b : Logbook A C x) (c : Logbook A' C' y)
 
 /-- Evaluate a tolerance w after order-preserving deletions. -/
 def decision (s t : Ranks.Alignment) (w : ℕ → ℝ) (N i : ℕ) : ℝ :=
@@ -79,7 +79,7 @@ theorem vanishing (hs : Matching s t) (hw : Tendsto w atTop (𝓝 0)) :
 
 end PairData
 
-theorem true_matches (d : Logbook A C x) (hx : Point x) (hs : Matching s s)
+theorem true_matches (d : Logbook A' C' x) (hx : Point x) (hs : Matching s s)
     (hw : ∀ᶠ i in atTop, 1/(10:ℝ)^(i+1) ≤ w i) :
     Tendsto (accepted b d s s w) atTop (𝓝 1) := by
   obtain ⟨m,hm⟩ := eventually_atTop.1 ((synchronous b d hx).and hw)
@@ -106,7 +106,7 @@ theorem true_matches (d : Logbook A C x) (hx : Point x) (hs : Matching s s)
       Finset.sum_le_sum fun _ _ => by unfold decision; split <;> norm_num
     _ = _ := by simp
 
-theorem contrast (p : PairData x y) (d : Logbook A C x) (hs : Matching s t) :
+theorem contrast (p : PairData x y) (d : Logbook A' C' x) (hs : Matching s t) :
     let e := fun i : ℕ => 1/(10:ℝ)^(i+1)
     Tendsto (accepted b d s s e) atTop (𝓝 1) ∧
     Tendsto (accepted b c s t e) atTop (𝓝 0) := by

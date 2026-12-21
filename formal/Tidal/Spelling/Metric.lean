@@ -71,14 +71,15 @@ private theorem budget {p : ℝ} (hf : Financed σ x n S L False)
   simp only [factor] at hh ⊢
   linarith only [hh]
 
-theorem fixed {r : ℝ} (hr : 0 ≤ r) (hf : Financed σ x n S L False) (hk : 0 < k) (hl : 0 ≤ L)
+/-- A common distortion budget for one digit, with an arbitrary
+set of tails. Neither the tails nor their preimage need be measurable. -/
+theorem fixed_rate {p m : ℝ} (hf : Financed σ x n S L False) (hl : 0 ≤ L)
     (ha : ∀ y ∈ S, Point y) (hc : ∀ y ∈ S, y ∈ cyl x n) (hd : ∀ y ∈ S, digit y n = d)
-    (hs : Portion r u k (gaussMap^[n+1] '' S))
-    (ht : 10000 ≤ d ∨ Portion r u (k+1) (gaussMap^[n+1] '' S)) :
-    volume S ≤ ENNReal.ofReal (1.199*(r*peak k)*L) := by
-  rcases S.eq_empty_or_nonempty with h|h
-  · simp [h]
-  obtain ⟨p,hp,m,hm,he,hv,hh⟩ := allowance σ hr hk (past_range x n).1 h ha hd hs ht
+    (hp : 0 < p) (hv : p*phase.real (gaussMap^[n+1] '' S) ≤ m)
+    (hh : ∀ y ∈ S, ∃ v ∈ S, ∀ z, Prior σ n v z →
+      (recip v n+past x n)*(recip z n+past x n) ≤
+        p*|recip v n-recip z n| * (recip y n+past x n)^2) :
+    volume S ≤ ENNReal.ofReal (m*L) := by
   have ht' (y) (hy : y ∈ S) := budget hf ha hc hp hh hy
   have hu : volume S ≤ ENNReal.ofReal (p*L) * volume (gaussMap^[n+1] '' S) := by
     refine pull (by positivity) (fun y hy z hz => ?_)
@@ -92,13 +93,29 @@ theorem fixed {r : ℝ} (hr : 0 ≤ r) (hf : Financed σ x n S L False) (hk : 0 
         (by rw [sq]; exact mul_le_mul_of_nonneg_left h h₁.le) (by positivity))
     exact (ht' z hz).trans (mul_le_mul_of_nonneg_left
       (by rw [sq]; exact mul_le_mul_of_nonneg_right h h₂.le) (by positivity))
-  rw [phase,Measure.restrict_apply' measurableSet_Ioo,
-    inter_eq_left.mpr (show gaussMap^[n+1] '' S ⊆ Ioo (0:ℝ) 1 from
-      image_subset_iff.mpr fun _ h => ((ha _ h).iter _).1)] at hv
-  refine hu.trans ((mul_le_mul_right hv _).trans ?_)
-  rw [← ENNReal.ofReal_mul (by positivity)]
-  exact ENNReal.ofReal_le_ofReal (by
-    linarith only [mul_le_mul_of_nonneg_right he (mul_nonneg (mul_nonneg hr (peak_pos k).le) hl)])
+  have he : volume (gaussMap^[n+1] '' S) =
+      ENNReal.ofReal (phase.real (gaussMap^[n+1] '' S)) := by
+    rw [measureReal_def,ENNReal.ofReal_toReal (measure_ne_top _ _),phase,
+      Measure.restrict_apply' measurableSet_Ioo,
+      inter_eq_left.mpr (show gaussMap^[n+1] '' S ⊆ Ioo (0:ℝ) 1 from
+        image_subset_iff.mpr fun _ h => ((ha _ h).iter _).1)]
+  rw [he,← ENNReal.ofReal_mul (by positivity)] at hu
+  exact hu.trans (ENNReal.ofReal_le_ofReal (by
+    linarith only [mul_le_mul_of_nonneg_right hv hl]))
+
+theorem fixed {r : ℝ} (hr : 0 ≤ r) (hf : Financed σ x n S L False) (hk : 0 < k) (hl : 0 ≤ L)
+    (ha : ∀ y ∈ S, Point y) (hc : ∀ y ∈ S, y ∈ cyl x n) (hd : ∀ y ∈ S, digit y n = d)
+    (hs : Portion r u k (gaussMap^[n+1] '' S))
+    (ht : 10000 ≤ d ∨ Portion r u (k+1) (gaussMap^[n+1] '' S)) :
+    volume S ≤ ENNReal.ofReal (1.199*(r*peak k)*L) := by
+  rcases S.eq_empty_or_nonempty with h|h
+  · simp [h]
+  obtain ⟨p,hp,m,hm,he,hv,hh⟩ := allowance σ hr hk (past_range x n).1 h ha hd hs ht
+  refine fixed_rate hf hl ha hc hd hp ?_ hh
+  have ht' := ENNReal.toReal_le_of_le_ofReal (by have := peak_pos k; positivity) hv
+  rw [measureReal_def]
+  have hu := mul_le_mul_of_nonneg_left ht' hp.le
+  linarith only [hu,mul_le_mul_of_nonneg_right he (mul_nonneg hr (peak_pos k).le)]
 
 end
 end Tidal.Spelling

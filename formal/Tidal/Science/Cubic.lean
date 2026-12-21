@@ -9,7 +9,7 @@ open scoped ENNReal Classical
 
 open Residue Watch Pencil Calibration
 
-variable {A C x y : ℝ}
+variable {A C A' C' x y : ℝ}
 
 namespace Logbook
 variable (b : Logbook A C x)
@@ -68,10 +68,10 @@ theorem late_error : ∀ᶠ i in atTop,
   fine b.chain b.late_precision
 end Logbook
 
-def crosscheck (b : Logbook A C x) (c : Logbook A C y) (i j : ℕ) :=
+def crosscheck (b : Logbook A C x) (c : Logbook A' C' y) (i j : ℕ) :=
   Calibration.residual (b.P i) (c.E j)
 
-theorem synchronous (b c : Logbook A C x) (hx : Point x) :
+theorem synchronous (b : Logbook A C x) (c : Logbook A' C' x) (hx : Point x) :
     ∀ᶠ i in atTop, |b.P i-inferred (c.E i)*c.E i| ≤ 11/30*exp (-decimal i) ∧
       |crosscheck b c i i| < 1/10^(i+1) := by
   filter_upwards [b.early_error,c.late_error] with i hp he
@@ -84,7 +84,7 @@ theorem synchronous (b c : Logbook A C x) (hx : Point x) :
   rw [← decimal_radius i,crosscheck]
   constructor <;> linarith only [hu,hh.2,exp_pos (-decimal i)]
 
-theorem test_bound (b : Logbook A C x) (c : Logbook A C y) (hx : Point x) :
+theorem test_bound (b : Logbook A C x) (c : Logbook A' C' y) (hx : Point x) :
     ∀ᶠ i in atTop, ∀ j, 8*log 2*|b.rank i-c.rank j| ≤
       4*|crosscheck b c i j|+11/30*exp (-decimal i) := by
   filter_upwards [synchronous b b hx] with i hi j

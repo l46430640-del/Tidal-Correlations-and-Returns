@@ -23,7 +23,7 @@ theorem radius_sum : Summable radius := by
   simp_rw [Watch.decimal_radius,one_div,← inv_pow]
   exact (summable_nat_add_iff 1).mpr (summable_geometric_of_lt_one (by norm_num) (by norm_num))
 
-variable {x y δ t p e A C : ℝ}
+variable {x y δ t p e A C A' C' : ℝ}
 
 theorem faithful (hx : x ∈ J) (hy : y ∈ J) (ht : t ≤ 1) (he : 1 < e)
     (hd : δ ≤ 1) (hp : |p-P x| ≤ δ) (he' : |e-E y| ≤ δ)
@@ -59,7 +59,7 @@ theorem clear_ae (w : ℕ → ℝ) : ∀ᵐ q ∂area, clear w q :=
   avoided (fun i => by unfold radius; positivity) (radius_sum.mul_left 32) w
 
 theorem agreement {w : ℕ → ℝ} (hw : ∀ i, w i ∈ I) (hq : clear w (x,y))
-    (b : Logbook A C x) (c : Logbook A C y) :
+    (b : Logbook A C x) (c : Logbook A' C' y) :
     ∀ᶠ i in atTop, |residuals b c i| ≤ w i ↔ moves i i (x,y) ∈ window (w i) := by
   filter_upwards [hq,b.early_error,c.late_error] with i h hi hj
   have hx := (b.chain.point.iter i).1

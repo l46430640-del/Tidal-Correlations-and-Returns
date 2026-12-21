@@ -54,6 +54,42 @@ theorem bare (hw : Tail o C) (hd : ∀ᶠ i in s.u, o.a ≤ t i)
   rw [hmat,smul_sub,inv_smul_smul₀ hc]
   exact sub_sub_cancel ..
 
+def QuietNoise (s : Scale ι) (o : Orbit) (θ : ℝ → ℝ) (v : ℝ → Velocity) (t : ι → ℝ)
+    (N : ι → Mat) :=
+  ∀ᶠ i in s.u, let M := Instant.matrix o θ v (t i)
+    Optics.weight (M-N i) ≤ exp (-s.height i)*Optics.weight M
+
+theorem quiet_bare (hw : Tail o C) (hd : ∀ᶠ i in s.u, o.a ≤ t i)
+    (hs : Rest.Slow s (fun i => v (t i))) (hn : Read s (fun i => o.n (t i)) n)
+    (he : Read s (fun i => loss o θ v (t i) (N i)) 0 ∨ QuietNoise s o θ v t N)
+    {Y} (hm : MRead s (fun i => A (pose o (t i) (θ (t i)))) Y) :
+    MRead s (fun i => (unit o θ (t i))⁻¹ • N i) Y := by
+  rcases he with he|he
+  · exact bare hw hd hs hn he hm
+  let M := fun i => Instant.matrix o θ v (t i)
+  let a := fun i => (unit o θ (t i))⁻¹
+  have hM : MRead s (fun i => a i • M i) Y := by
+    refine bare hw hd hs hn ?_ hm
+    apply (Read.zero s).congr
+    filter_upwards with i
+    simp only [M,loss,sub_self,Precision.frobenius,norm_zero,mul_zero]
+  have hf : Read s (fun i => exp (-s.height i)) 0 := by
+    refine small_iff.mpr ⟨1,one_pos,?_⟩
+    filter_upwards with i
+    simp [abs_of_pos (exp_pos _)]
+  have hp : MRead s (fun i => a i • (M i-N i)) 0 := by
+    refine Precision.negligible hM hf ?_
+    filter_upwards [he] with i hi
+    change Optics.weight (M i-N i) ≤ exp _ * Optics.weight (M i) at hi
+    simp only [Precision.frobenius,norm_smul] at hi ⊢
+    rw [mul_left_comm (exp _)]
+    exact mul_le_mul_of_nonneg_left hi (norm_nonneg _)
+  have h := hM.sub hp
+  rw [sub_zero] at h
+  apply h.congr
+  filter_upwards with i
+  simp only [smul_sub,sub_sub_cancel,a]
+
 theorem quiet (hw : Tail b.o C) (w : Rest.Quiet b.o θ v)
     (r : Instant.Visit s b j t C)
     (g : View s (fun _ => b) j X t (θ ∘ t) h z)
@@ -63,7 +99,7 @@ theorem quiet (hw : Tail b.o C) (w : Rest.Quiet b.o θ v)
     (hr : ns (leading X.H X.P h z X.α X.β) ≤ ns (side X.H X.P h z X.α))
     (hy : 0 < X.y h) (hy' : X.y h < X.k) (hd : Rest.Depth s θ t δ)
     (hu : ∀ᶠ i in s.u, crest b (j i) ≤ u i)
-    (hn : Read s (fun i => loss b.o θ v (t i) (N i)) 0) :
+    (hn : Read s (fun i => loss b.o θ v (t i) (N i)) 0 ∨ QuietNoise s b.o θ v t N) :
     Read s (fun i => q (N i)) X.q ∧
     Read s (fun i => time (N i)/Duration.left b.o θ v (t i)-1) 0 ∧
     Read s (fun i => time (N i)/(proper b.o θ v (u i)-proper b.o θ v (t i))-1) 0 ∧
@@ -76,7 +112,7 @@ theorem quiet (hw : Tail b.o C) (w : Rest.Quiet b.o θ v)
     filter_upwards [ht] with i hi
     exact (smul_inv_smul₀ (factor_ne (pose_valid hi _) (lapse_pos hi _)) _).symm
   obtain ⟨hf,hq,hy₀,ht₀⟩ := still g.sweep m (r.light p) l.sound hz (N := N) (M := M)
-    (fun ha => bare hw ht hv m.rn hn ha) he hl hr
+    (fun ha => quiet_bare hw ht hv m.rn hn ha) he hl hr
   have hk := (Instant.recalculate hq g.sweep.toShape true).1
   have hy₁ : Read s (fun i => position (N i)) (X.y h) := by
     simpa [Core.y,point] using hy₀

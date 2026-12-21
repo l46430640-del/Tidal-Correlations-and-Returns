@@ -15,8 +15,8 @@ relative error estimate for rare events. -/
 
 open Letter
 
-variable {x y A C : ℝ} {s t : Ranks.Alignment}
-variable (b : Logbook A C x) (c : Logbook A C y)
+variable {x y A C A' C' : ℝ} {s t : Ranks.Alignment}
+variable (b : Logbook A C x) (c : Logbook A' C' y)
 
 def fraction (s t : Ranks.Alignment) (n : ℕ) (u : ℝ) := accepted b c s t (fun _ => u) n
 

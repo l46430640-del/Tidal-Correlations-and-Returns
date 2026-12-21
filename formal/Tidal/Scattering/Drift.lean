@@ -34,7 +34,7 @@ theorem derivative (hp : Flight o (mark o c m k) p) (ht : 0 ≤ t) :
     simp only [mark]
     ring
   rw [abs_mul,abs_of_pos (o.rpos hs),mul_comm (gain m),mul_assoc (o.R t) (gain m)]
-  exact mul_le_mul_of_nonneg_left (impulse hs a x ρ (g.wave_le hs)) (o.rpos hs).le
+  exact mul_le_mul_of_nonneg_left (impulse hs a x ρ (g.wave_square hs)) (o.rpos hs).le
 
 theorem drift (hp : Flight o (mark o c m k) p) (ht : 0 ≤ t) (hu : t ≤ u) :
     |g.transverse m k p t-g.transverse m k p u| ≤

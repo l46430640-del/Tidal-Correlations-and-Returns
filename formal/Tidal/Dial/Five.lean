@@ -43,14 +43,7 @@ theorem factor (N : Mat) (hq : 1 < Dial.q N)
     {u v w : ℂ} (hs : Sorted (Dial.I N) (Dial.J N) v u w) :
     read (Optics.weight N) (Optics.weight (N^2)) ‖u‖ ‖v‖ ‖w‖ = result N := by
   obtain ⟨hu,hw⟩ := Dial.ordered hs
-  have hp : 0 < ‖u‖ := by
-    apply norm_pos_iff.mpr
-    rintro rfl
-    norm_num [Dial.q,hu] at hq
-  have hr := hp.trans_le (hs.lower.trans hs.upper)
-  have hm : Dial.middle N = ‖v‖^2 := by
-    rw [Dial.middle,hu,hw,← hs.prod,norm_mul,norm_mul]
-    field_simp
+  have hm := middle_sorted N hq hs
   have h : Dial.q N = ‖w‖ / ‖u‖ := by
     rw [Dial.q,hw,hu,← div_pow,sqrt_sq (by positivity)]
   rw [result,← distance_eq N hq]

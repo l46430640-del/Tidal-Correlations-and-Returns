@@ -36,32 +36,47 @@ and the observed set reaches a small digit on the new side. -/
 def merge (x : ℝ) (A : Set ℝ) (n : ℕ) :=
   1000000000 ≤ digit x n ∧ ∃ y ∈ A, splitAt x y = n ∧ digit y n < 10000
 
-def key (x : ℝ) (A : Set ℝ) (y : ℝ) : ℕ × ℕ :=
-  (splitAt x y,if merge x A (splitAt x y) then 0 else digit y (splitAt x y))
+def key (x : ℝ) (M : ℕ → Prop) (y : ℝ) : ℕ × ℕ :=
+  (splitAt x y,if M (splitAt x y) then 0 else digit y (splitAt x y))
 
-def packet (x : ℝ) (A : Set ℝ) (i : ℕ × ℕ) := {y ∈ A | key x A y = i}
+def packet (x : ℝ) (A : Set ℝ) (M : ℕ → Prop) (i : ℕ × ℕ) :=
+  {y ∈ A | key x M y = i}
+
+structure Neighbor (x y : ℝ) : Prop where
+  point : Point y
+  distinct : x ≠ y
+  bits : y ∈ spell (letter x) (splitAt x y+2)
+
+theorem Neighbor.info (h : Neighbor x y) (hx : Point x) (hn : splitAt x y = n) :
+    y ∈ cyl x n ∧ digit x n ≠ digit y n ∧ y ∈ spell (letter x) (n+2) := by
+  subst n
+  obtain ⟨ha,hd⟩ := Echo.diverge hx h.point h.distinct
+  exact ⟨by rw [cyl,same_word.mp ha]; exact h.point.mem _,hd,h.bits⟩
 
 structure Witness (x y : ℝ) (k : ℕ) : Prop where
   point : Point y
   distinct : x ≠ y
   excess : k ≤ between x y
 
-theorem Witness.info (h : Witness x y k) (hx : Point x) (hk : 0 < k) (hn : splitAt x y = n) :
-    y ∈ cyl x n ∧ digit x n ≠ digit y n ∧ y ∈ spell (letter x) (n+2) := by
-  subst n
-  obtain ⟨ha,hd⟩ := Echo.diverge hx h.point h.distinct
-  exact ⟨by rw [cyl,same_word.mp ha]; exact h.point.mem _,hd,same_next hk h.excess⟩
+theorem Witness.neighbor (h : Witness x y k) (hk : 0 < k) : Neighbor x y :=
+  ⟨h.point,h.distinct,same_next hk h.excess⟩
 
-theorem witness_depth (hy : y ∈ packet x A i) : splitAt x y = i.1 :=
+theorem Witness.info (h : Witness x y k) (hx : Point x) (hk : 0 < k) (hn : splitAt x y = n) :
+    y ∈ cyl x n ∧ digit x n ≠ digit y n ∧ y ∈ spell (letter x) (n+2) :=
+  (h.neighbor hk).info hx hn
+
+variable {M : ℕ → Prop}
+
+theorem witness_depth (hy : y ∈ packet x A M i) : splitAt x y = i.1 :=
   congrArg Prod.fst hy.2
 
-theorem separated (hx : Point x) (hk : 0 < k) (ha : ∀ y ∈ A, Witness x y k)
-    (hy : y ∈ packet x A i) (hz : z ∈ A) (hj : i ≠ key x A z) (hu : z ∈ uIcc x y) :
+theorem separated (hx : Point x) (ha : ∀ y ∈ A, Neighbor x y)
+    (hy : y ∈ packet x A M i) (hz : z ∈ A) (hj : i ≠ key x M z) (hu : z ∈ uIcc x y) :
     z ∈ cyl x i.1 ∧ digit y i.1 ≠ digit z i.1 ∧ letter y (i.1+1) = letter z (i.1+1) ∧
-      (merge x A i.1 → digit z i.1 = digit x i.1) := by
+      (M i.1 → digit z i.1 = digit x i.1) := by
   have hn := witness_depth hy
-  obtain ⟨hc,hd,hb⟩ := (ha _ hy.1).info hx hk hn
-  obtain ⟨hc',hd',hb'⟩ := (ha _ hz).info hx hk rfl
+  obtain ⟨hc,hd,hb⟩ := (ha _ hy.1).info hx hn
+  obtain ⟨hc',hd',hb'⟩ := (ha _ hz).info hx rfl
   have hp := (ha _ hz).point
   have hv : IsPreconnected (cyl x i.1) :=
     isPreconnected_Ioo.image (Crossover.branch _ _)
@@ -127,22 +142,22 @@ private theorem through {j : ℕ} (hj : 0 < j)
 
 theorem packet_bound (hmass : Matched e r) (hr : 0 ≤ r) (hx : Point x) (hk : 0 < k) (hl : 0 ≤ L)
     (ha : ∀ y ∈ A, Witness x y k) (he : ∀ y ∈ A, k ≤ dueOnes x y (gap x y-e))
-    (hf : Financed σ x i.1 (packet x A i) L (merge x A i.1)) :
-    volume (packet x A i) ≤ ENNReal.ofReal (1.199*(r*peak k)*L) := by
+    (hf : Financed σ x i.1 (packet x A (merge x A) i) L (merge x A i.1)) :
+    volume (packet x A (merge x A) i) ≤ ENNReal.ofReal (1.199*(r*peak k)*L) := by
   let u (j) := letter x (i.1+1+j)
-  have h (y) (hy : y ∈ packet x A i) := (ha _ hy.1).info hx hk (witness_depth hy)
-  have hp (y) (hy : y ∈ packet x A i) := (ha _ hy.1).point
-  have ht (y) (hy : y ∈ packet x A i) :
+  have h (y) (hy : y ∈ packet x A (merge x A) i) := (ha _ hy.1).info hx hk (witness_depth hy)
+  have hp (y) (hy : y ∈ packet x A (merge x A) i) := (ha _ hy.1).point
+  have ht (y) (hy : y ∈ packet x A (merge x A) i) :
       k ≤ tally u (gap x y-e-(i.1+1)) - if cheap x y i.1 then 1 else 0 := by
     have hm := he _ hy.1
     unfold dueOnes at hm
     rw [witness_depth hy] at hm
     exact hm
-  have hs : Portion r u k (gaussMap^[i.1+1] '' packet x A i) := by
+  have hs : Portion r u k (gaussMap^[i.1+1] '' packet x A (merge x A) i) := by
     apply hmass _ _ hk
     rintro _ ⟨y,hy,rfl⟩
     exact ⟨(hp _ hy).iter _,through hk ((ht y hy).trans (Nat.sub_le ..))⟩
-  rcases (packet x A i).eq_empty_or_nonempty with he|⟨v,hv⟩
+  rcases (packet x A (merge x A) i).eq_empty_or_nonempty with he|⟨v,hv⟩
   · simp [he]
   by_cases hm : merge x A i.1
   · rw [eq_true hm] at hf
@@ -162,7 +177,7 @@ theorem packet_bound (hmass : Matched e r) (hr : 0 ≤ r) (hx : Point x) (hk : 0
     unfold key
     rw [hn,witness_depth hv,if_pos hm,if_pos hm]
   rw [eq_false hm] at hf
-  have hd (y) (hy : y ∈ packet x A i) : digit y i.1 = i.2 := by
+  have hd (y) (hy : y ∈ packet x A (merge x A) i) : digit y i.1 = i.2 := by
     have he := congrArg Prod.snd hy.2
     simpa only [key,witness_depth hy,if_neg hm] using he
   refine fixed hr hf hk hl hp (fun y hy => (h y hy).1) hd hs ?_

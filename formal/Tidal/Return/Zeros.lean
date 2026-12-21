@@ -5,6 +5,17 @@ namespace Tidal.Turn.Orbit
 noncomputable section
 variable (o : Orbit) {t u : ℝ}
 
+theorem drift (ht : o.a ≤ t) {σ : ℝ} (hs : σ = 1 ∨ σ = -1) :
+    HasDerivAt (fun u => 2*o.h u-σ*o.p u) (o.R t^2*(1-exp (-2*σ*o.s t))/2) t := by
+  apply (((o.dh ht).const_mul 2).sub ((o.flow t ht).hp.const_mul σ)).congr_deriv
+  rcases hs with rfl|rfl
+  · rw [show -2*1*o.s t = -o.s t + -o.s t by ring,exp_add,j,sinh_eq,cosh_eq,exp_neg]
+    field_simp
+    ring
+  rw [show -2*(-1)*o.s t = o.s t + o.s t by ring,exp_add,j,sinh_eq,cosh_eq,exp_neg]
+  field_simp
+  ring
+
 /-- Neither sign can persist in a nontrivial solution. -/
 theorem pos_later (ht : o.a ≤ t) : ∃ u, t ≤ u ∧ 0 < o.s u := by
   by_contra! h
@@ -15,12 +26,11 @@ theorem pos_later (ht : o.a ≤ t) : ∃ u, t ≤ u ∧ 0 < o.s u := by
     apply increasing
     intro x hx
     have hu := ht.trans hx.1
-    refine ⟨_, ((o.dh hu).const_mul 2).add (o.flow x hu).hp, ?_⟩
-    have hc := cosh_add_sinh (o.s x)
-    have hh : 0 ≤ cosh (o.s x) + sinh (o.s x) := hc.ge.trans' (exp_pos _).le
-    unfold j
-    linarith only [mul_nonpos_of_nonneg_of_nonpos (sq_nonneg (o.R x))
-      (mul_nonpos_of_nonpos_of_nonneg (sinh_nonpos_iff.mpr (h x hx.1)) hh)]
+    have hd := o.drift hu (Or.inr rfl : (-1:ℝ) = 1 ∨ (-1:ℝ) = -1)
+    simp only [neg_one_mul,sub_neg_eq_add] at hd
+    refine ⟨_,hd,div_nonneg (mul_nonneg (sq_nonneg _) (sub_nonneg.mpr ?_)) zero_le_two⟩
+    rw [exp_le_one_iff]
+    linarith only [h x hx.1]
   have hl : 2*o.h t + o.p t ≤ 2*o.h b + o.p b :=
     hm (left_mem_Icc.mpr hb) (right_mem_Icc.mpr hb) hb
   linarith only [hb', hp, hl, (abs_lt.mp (o.p_lt (ht.trans hb))).2]

@@ -12,16 +12,18 @@ open Subsequence (letter)
 
 variable {x σ r L V l m b : ℝ} {f : ℝ → ℝ} {A : Set ℝ} {k : ℕ} {i : ℕ × ℕ}
 
-private def steps (σ x : ℝ) (A : Set ℝ) (i : ℕ × ℕ) :=
-  (fun y => σ*(y-x)) '' packet x A i
+variable {M : ℕ → Prop}
 
-private theorem reserves (hk : 0 < k) (hx : Point x) (hs : Streak.Sign σ)
-    (hp : ∀ y ∈ A, 0 < σ*(y-x) ∧ Witness x y k)
-    (hl : CoversLength (steps σ x A) i L) :
-    Financed σ x i.1 (packet x A i) L (merge x A i.1) := by
+private def steps (σ x : ℝ) (A : Set ℝ) (M : ℕ → Prop) (i : ℕ × ℕ) :=
+  (fun y => σ*(y-x)) '' packet x A M i
+
+private theorem reserves (hx : Point x) (hs : Streak.Sign σ)
+    (hp : ∀ y ∈ A, 0 < σ*(y-x) ∧ Neighbor x y)
+    (hl : CoversLength (steps σ x A M) i L) :
+    Financed σ x i.1 (packet x A M i) L (M i.1) := by
   intro y hy D hd
   obtain ⟨hu,hh⟩ := hp y hy.1
-  obtain ⟨hf,hg,hm⟩ := hh.info hx hk (witness_depth hy)
+  obtain ⟨hf,hg,hm⟩ := hh.info hx (witness_depth hy)
   have ho := Streak.monotone hx hh.point (same_word.mpr (hh.point.eq_word hf).symm) hs hu
   have h₀ := hd _ ⟨hh.point,hx,hg.symm,hm _ (by omega),ho⟩ (hx.mem _) (fun _ => rfl)
   have hv : |y-x| = σ*(y-x) := by
@@ -44,19 +46,22 @@ private theorem reserves (hk : 0 < k) (hx : Point x) (hs : Streak.Sign σ)
     have hlt := lt_of_le_of_ne (show y ≤ z by linarith) he
     refine ⟨.inr ⟨by linarith,by linarith⟩,by linarith,?_⟩
     rw [neg_one_mul,abs_of_neg (by linarith)]
-  obtain ⟨h₁,h₂,h₃,h₄⟩ := separated hx hk (fun y hy => (hp _ hy).2)
-    hy hz.1 (show i ≠ key x A z by rwa [hz.2]) hw.1
+  obtain ⟨h₁,h₂,h₃,h₄⟩ := separated hx (fun y hy => (hp _ hy).2)
+    hy hz.1 (show i ≠ key x M z by rwa [hz.2]) hw.1
   have ho' := Streak.monotone hh'.point hh.point
     (same_word.mpr ((hh'.point.eq_word h₁).trans (hh.point.eq_word hf).symm)) hs hw.2.1
   have hv' := hd _ ⟨hh.point,hh'.point,h₂,h₃,ho'⟩ h₁ h₄
   linarith only [hv',hw.2.2]
 
-/-- Charge disjoint open intervals on the phase line. -/
-theorem phase_bound {e : ℕ} {q : ℝ} (hw : Matched e q) (hq : 0 ≤ q)
-    (hx : Point x) (hk : 0 < k) (hs : Streak.Sign σ) (hr : 0 < r)
-    (ha : ∀ y ∈ A, σ*(y-x) ∈ Ioo 0 r ∧ Witness x y k)
-    (hd : ∀ y ∈ A, k ≤ dueOnes x y (gap x y-e)) :
-    volume A ≤ ENNReal.ofReal (1.199*(q*peak k)*r) := by
+/-- Charge disjoint open intervals on the phase line. The partition
+may group all digits at any chosen depths. -/
+theorem groups (M : ℕ → Prop) (hm : 0 ≤ m) (hx : Point x)
+    (hs : Streak.Sign σ) (hr : 0 < r)
+    (ha : ∀ y ∈ A, σ*(y-x) ∈ Ioo 0 r ∧ Neighbor x y)
+    (hd : ∀ i : ℕ × ℕ, ∀ L : ℝ, 0 ≤ L →
+      Financed σ x i.1 (packet x A M i) L (M i.1) →
+      volume (packet x A M i) ≤ ENNReal.ofReal (m*L)) :
+    volume A ≤ ENNReal.ofReal (m*r) := by
   let g (y : ℝ) := σ*(y-x)
   have hg (y z) : |g y-g z| = |y-z| := by
     unfold g
@@ -65,19 +70,28 @@ theorem phase_bound {e : ℕ} {q : ℝ} (hw : Matched e q) (hq : 0 ≤ q)
   have he : volume A ≤ volume (g '' A) := by
     have hv : ∀ z ∈ A, ∀ t ∈ A, |z-t| ≤ 1*|g z-g t| := by simp [hg]
     simpa using pull zero_le_one hv
-  have hm := peak_pos k
-  refine he.trans ((measure_mono (t := ⋃ i, steps σ x A i) ?_).trans
+  refine he.trans ((measure_mono (t := ⋃ i, steps σ x A M i) ?_).trans
     (tube_bound hr (by positivity) ?_ ?_))
   · rintro _ ⟨y,hy,rfl⟩
     exact mem_iUnion.mpr ⟨_,y,⟨hy,rfl⟩,rfl⟩
   · rintro _ _ ⟨y,hy,rfl⟩
     exact (ha _ hy.1).1.2
   intro i L hL hl
-  have hv := reserves hk hx hs (fun y hy => ⟨(ha y hy).1.1,(ha y hy).2⟩) hl
-  have hi : volume (g '' packet x A i) ≤ ENNReal.ofReal 1 * volume (packet x A i) :=
+  have hv := reserves hx hs (fun y hy => ⟨(ha y hy).1.1,(ha y hy).2⟩) hl
+  have hi : volume (g '' packet x A M i) ≤ ENNReal.ofReal 1 * volume (packet x A M i) :=
     Section.length_upper zero_le_one (by intros; simp [hg])
   rw [ENNReal.ofReal_one,one_mul] at hi
-  exact hi.trans (packet_bound hw hq hx hk hL (fun _ hy => (ha _ hy).2) hd hv)
+  exact hi.trans (hd i L hL hv)
+
+/-- Charge disjoint open intervals on the phase line. -/
+theorem phase_bound {e : ℕ} {q : ℝ} (hw : Matched e q) (hq : 0 ≤ q)
+    (hx : Point x) (hk : 0 < k) (hs : Streak.Sign σ) (hr : 0 < r)
+    (ha : ∀ y ∈ A, σ*(y-x) ∈ Ioo 0 r ∧ Witness x y k)
+    (hd : ∀ y ∈ A, k ≤ dueOnes x y (gap x y-e)) :
+    volume A ≤ ENNReal.ofReal (1.199*(q*peak k)*r) := by
+  refine groups (merge x A) (by have := peak_pos k; positivity) hx hs hr
+    (fun y hy => ⟨(ha y hy).1,(ha y hy).2.neighbor hk⟩) (fun _ _ hL hf => ?_)
+  exact packet_bound hw hq hx hk hL (fun _ hy => (ha _ hy).2) hd hf
 
 /-- Return to the amplitude coordinate only after summing the phase bounds. -/
 theorem chart_bound (h : Scale.Calibrated V σ A f) (he : Scale.error V ≤ 1/100000)

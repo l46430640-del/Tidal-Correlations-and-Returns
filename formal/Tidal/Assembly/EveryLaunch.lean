@@ -62,17 +62,15 @@ theorem Obstruction.forced (h : N.Obstruction) (hm : MeasurableSet S)
   rintro ε ⟨he,ha,_,ht,hs,hq⟩
   exact ⟨⟨he,ha⟩,ht,hs,fun z r t f g i j hv => hq z r t f g i j hv.counted⟩
 
-theorem ExactLoss.calibrated (h : N.ExactLoss) (hm : MeasurableSet S)
-    (hR : 1 < R) (P : Strategy) (hc : c ≤ 2*((w:ℝ)+k+1)) (b : ℝ) :
-    N.Loss (fun ε => Online.run P R ε (budget c b ε)) w (249/500*peak k) := by
-  simpa only [Loss,inter_univ] using h.forced hm hR hc b P (fun _ => univ)
-    (by simp [RightFull])
+theorem Forced.calibrated (h : N.Forced R w c α) (P : Strategy) (b : ℝ) :
+    N.Loss (fun ε => Online.run P R ε (budget c b ε)) w α := by
+  simpa only [Loss,inter_univ] using h b P (fun _ => univ) (by simp [RightFull])
 
-theorem Replay.loss (h : N.Replay) (he : N.ExactLoss) (hm : MeasurableSet S)
+theorem Forced.replay (he : N.Forced R w c α) (h : N.Replay)
     (hR : 1 < R) (P : Bell.LocalRule) {p : ℕ → ℝ}
-    (hp : ∀ᶠ a in atTop, p a ≤ price c b a) (hc : c ≤ 2*((w:ℝ)+k+1)) :
-    N.Loss (fun _ => Bell.current R p P) w (249/500*peak k) := by
-  filter_upwards [h R hR,he.calibrated hm hR (Bell.simulate R p P) hc
+    (hp : ∀ᶠ a in atTop, p a ≤ price c b a) :
+    N.Loss (fun _ => Bell.current R p P) w α := by
+  filter_upwards [h R hR,he.calibrated (Bell.simulate R p P)
     (b+2*log (1/Entropy.h)+1)] with l hn hl
   obtain ⟨hl,hh⟩ := hl
   obtain ⟨_,hs⟩ := hn
@@ -85,6 +83,17 @@ theorem Replay.loss (h : N.Replay) (he : N.ExactLoss) (hm : MeasurableSet S)
   rintro ε ⟨he,hm,hε,hq⟩
   have hu := hg ⟨he.1,he.2.trans hr'⟩ hm
   exact ⟨he,hm,hε,fun z r t f g i j hv => hq z r t f g i j (hu z r t f g i j hv)⟩
+
+theorem ExactLoss.calibrated (h : N.ExactLoss) (hm : MeasurableSet S)
+    (hR : 1 < R) (P : Strategy) (hc : c ≤ 2*((w:ℝ)+k+1)) (b : ℝ) :
+    N.Loss (fun ε => Online.run P R ε (budget c b ε)) w (249/500*peak k) :=
+  (h.forced hm hR hc).calibrated P b
+
+theorem Replay.loss (h : N.Replay) (he : N.ExactLoss) (hm : MeasurableSet S)
+    (hR : 1 < R) (P : Bell.LocalRule) {p : ℕ → ℝ}
+    (hp : ∀ᶠ a in atTop, p a ≤ price c b a) (hc : c ≤ 2*((w:ℝ)+k+1)) :
+    N.Loss (fun _ => Bell.current R p P) w (249/500*peak k) :=
+  (he.forced hm hR hc).replay h hR P hp
 
 def CommonLoss (N : Assembly δ d C σ u S) (R w : ℕ) (c ρ : ℝ) :=
   ∀ b, (∀ P, N.Loss (fun ε => Online.run P R ε (budget c b ε)) w ρ) ∧

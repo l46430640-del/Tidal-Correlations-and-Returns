@@ -1,4 +1,4 @@
-import Tidal.Sensor.Ratio
+import Tidal.Ranging.Signal
 
 open Set Filter Topology Real
 namespace Tidal.Letter
@@ -61,34 +61,14 @@ theorem from_signal (r : b.Zoom s) (hμ : Rate b s μ) (hf : ∀ i, f i ∈ b.ba
     {σ : ℕ → ℂ} (he : CFast s μ (fun i => σ i-S (here b f i))) :
     (∀ᶠ i in s.u, σ i ≠ 0 ∧ S (here b f i) ≠ 0) ∧
     Fast s μ (fun i => spread (σ i)-Shadow.q b.a.r (b.j i)) := by
-  obtain ⟨X,h,z,n,p,M,_⟩ := (r.visit_at hf).read b.particle
-  obtain ⟨ci,cj,pi,pj⟩ := read_coeff (b := b) (f := f) p M
-  have d := ((CRead.ofNat s 27).mul (cj.pow 2)).div
-    ((CRead.ofNat s 4).mul (ci.pow 3)) (mul_ne_zero (by norm_num) (pow_ne_zero _ pi))
-  have a := same he hμ.low d
-  have hd := div_ne_zero (mul_ne_zero (by norm_num : (27:Z s.K) ≠ 0) (pow_ne_zero 2 pj))
-    (mul_ne_zero (by norm_num : (4:Z s.K) ≠ 0) (pow_ne_zero 3 pi))
-  have hn := (a.nonzero hd).and (d.nonzero hd)
-  refine ⟨hn,?_⟩
-  let k := fun i => S (here b f i)/σ i
-  have hδ : CFast s μ (fun i => k i-1) := by
-    refine CFast.cancel ?_ a hd
-    apply he.neg.congr
-    filter_upwards [hn] with i hi
-    unfold k
-    rw [sub_mul,one_mul,neg_sub,div_mul_cancel₀ _ hi.1]
-  have hδ' {F : ℕ → ℂ} {v : Z s.K} (hF : CRead s F v) :
-      CFast s μ (fun i => k i*F i-F i) :=
-    (hδ.mul hF).congr (.of_forall fun _ => by ring)
-  apply (plateau r hμ hf (I := fun i => k i*firstC b f i) (J := fun i => k i*secondC b f i)
-    (hδ' ci) (hδ' cj)).2.congr
-  filter_upwards [hn,ci.nonzero pi,cj.nonzero pj] with i hi h₁ h₂
-  have hk : k i ≠ 0 := div_ne_zero hi.2 hi.1
-  have ha : Pencil.index (k i*firstC b f i) (k i*secondC b f i) = S (here b f i)/k i := by
-    change _ = Pencil.index (firstC b f i) (secondC b f i)/k i
-    unfold Pencil.index
-    field_simp
-  rw [ha,show S (here b f i)/k i = σ i from div_div_cancel₀ hi.2]
+  have e := r.visit_at hf
+  obtain ⟨X,h,z,n,p,M,_⟩ := e.read b.particle
+  change View s (fun _ => b.a) b.j X f (b.θ ∘ f) h z at p
+  have hz := p.from_zone (.of_forall fun i => b.in_zone (hf i))
+  apply Ranging.scalar e.epoch p e.window M hz (.of_forall fun i => Sensor.sign (hf i))
+    hμ.low _ he
+  filter_upwards [r.enough hf,hμ.high,s.top.eventually (eventually_ge_atTop 0)] with i hh hm hp
+  exact hm.trans ((le_add_of_nonneg_right hp).trans hh)
 
 end Tilt
 

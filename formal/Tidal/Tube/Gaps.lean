@@ -13,12 +13,12 @@ tolerance, is intrinsic even though no upper bound on a gap is assumed. -/
 
 open Letter Recurrence
 
-variable {A C x y : ℝ} {b : Logbook A C x} {r : Logbook A C y}
+variable {A C A' C' x y : ℝ} {b : Logbook A C x} {r : Logbook A' C' y}
 
-def matchEra (b : Logbook A C x) (r : Logbook A C y) (j : ℕ) :=
+def matchEra (b : Logbook A C x) (r : Logbook A' C' y) (j : ℕ) :=
   sInf {a : ℕ | j < count b r (power 1) a}
 
-def LogLaw (b : Logbook A C x) (r : Logbook A C y) :=
+def LogLaw (b : Logbook A C x) (r : Logbook A' C' y) :=
   Tendsto (fun n => (count b r (power 1) n:ℝ)/log n) atTop (𝓝 coefficient)
 
 theorem LogLaw.series (h : LogLaw b r) (j : ℕ) :

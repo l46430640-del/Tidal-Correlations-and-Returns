@@ -1,4 +1,4 @@
-"""Validate the tracked source inventory and pinned dependency configuration."""
+"""Check sources, dependency pins and the two theorem guides."""
 
 # Adapted from ERA-STATISTICS-FORMAL; see UPSTREAM-LICENSE.txt.
 
@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 TOP_LEVEL = {
     "Tidal.lean", "Audit.lean", "Replay.lean", "lean-toolchain", "lakefile.toml", "lake-manifest.json",
-    "README.md", "LICENSE", "UPSTREAM-LICENSE.txt", ".gitignore", ".gitattributes",
+    "README.md", "RETURNS.md", "LICENSE", "UPSTREAM-LICENSE.txt", ".gitignore", ".gitattributes",
     "scripts/check_formal.py", "scripts/check_sources.py", "scripts/fetch_mathlib_cache.py",
 }
 
@@ -65,7 +65,7 @@ def imports(code):
     return re.findall(r"^import\s+([\w.]+)\s*$", code, re.M)
 
 
-def theorem_locations(sources):
+def theorem_locations(sources, errors=None):
     """Locate the public theorems in the project's namespace/section layout."""
     locations = {}
     for path, code in sources.items():
@@ -81,36 +81,146 @@ def theorem_locations(sources):
                 stack.pop()
             elif match := re.match(r"^(?:@\[[^]]+\] )?(?:protected )?theorem\s+([\w.']+)", line):
                 name = ".".join(filter(None, [*stack, match[1]])).split("_root_.")[-1]
+                if name in locations and errors is not None:
+                    other, line_number = locations[name]
+                    errors.append(f"Repeated public theorem {name} in {other}:{line_number} and {path}:{number}")
                 locations[name] = (path, number)
     return locations
 
 
-def check_coverage(index, sources, errors):
-    """Check theorem links and the numbering in the proof guide."""
+# Principal theorems for each numbered statement, in order of appearance.
+PRINCIPAL = {
+    "Theorem 1": {
+        "Radial.existence", "Radial.one_reading", "Radial.population", "Radial.wellposed",
+        "Radial.zeros", "SliceRank.physical",
+    },
+    "Theorem 2": {
+        "Preserve.ending", "Preserve.original", "Universal.Selects.roster",
+    },
+    "Theorem 3": {
+        "FreeFall.start", "Preserve.starting", "SliceRank.patch", "Universal.Selects.pieces",
+    },
+    "Lemma 4": {
+        "Returns.entire_axis", "Returns.two_sided",
+    },
+    "Proposition 5": {
+        "Surge.alternative", "Turn.one_turn",
+    },
+    "Lemma 6": {
+        "Flux.rough_ae",
+    },
+    "Proposition 7": {
+        "Section.transverse",
+    },
+    "Proposition 8": {
+        "Tube.accidental",
+    },
+    "Corollary 9": {
+        "Tetrad.fall",
+    },
+    "Proposition 10": {
+        "AtRest.torus", "CausalMap.torus", "ImpulseLimit.current", "ImpulseLimit.physical",
+        "ImpulseLimit.stability", "Impulses.cylinder_law", "Periods.geodesic_data",
+    },
+    "Corollary 11": {
+        "Tally.reverse",
+    },
+    "Corollary 12": {
+        "Trim.Result.deletion",
+    },
+    "Corollary 13": {
+        "Tetrad.full", "Tetrad.timer",
+    },
+    "Proposition 14": {
+        "Tetrad.snapshot", "Tetrad.stability",
+    },
+    "Proposition 15": {
+        "Tangent.classification",
+    },
+    "Corollary 16": {
+        "Tetrad.noisy_shape", "Tetrad.noisy_trigger",
+    },
+    "Theorem 17": {
+        "Letter.Assembly.Aligned.one_pair",
+    },
+    "Proposition 18": {
+        "Letter.Assembly.Aligned.exposed",
+    },
+    "Proposition 19": {
+        "Letter.Assembly.budgets",
+    },
+    "Theorem 20": {
+        "Letter.Assembly.Aligned.frontier", "Letter.Assembly.Aligned.threshold",
+    },
+    "Theorem 21": {
+        "Letter.Assembly.Aligned.attainedDensity", "Letter.Assembly.Aligned.forecastLaw",
+        "Letter.Assembly.Aligned.sharpLoss",
+    },
+    "Lemma 22": {
+        "HorizonGap.comparison", "Ribbon.horizon",
+    },
+    "Proposition 23": {
+        "Realize.analytic_prescription", "Realize.prescription", "Realize.smooth_prescription",
+    },
+    "Lemma 24": {
+        "Disk.backward", "Disk.backward_entries",
+    },
+}
+EQUATIONS_BY_SECTION = (14, 15, 19, 34, 21, 80, 4, 15, 15, 1)
+LINK = re.compile(r"\[`([\w.']+)`\]\((Tidal/[\w/]+\.lean)#L(\d+)\)")
+
+
+def check_guide(filename, text, expected, names, locations, errors):
+    """Validate theorem references and ordered rows in one printed index."""
+    refs = LINK.findall(text)
+    if text.count(".lean#L") != len(refs):
+        errors.append(f"{filename}: malformed proof link")
+    linked = set()
+    for name, path, line in refs:
+        full = "Tidal." + name
+        linked.add(name)
+        if full not in names or locations.get(full) != (path, int(line)):
+            errors.append(f"{filename}: missing audit or stale anchor for {full}: {path}:{line}")
+    rows = re.findall(r"^\| (\([\d.]+\)|Fig\. \d+) \| (.*)$", text, re.M)
+    if [label for label, _ in rows] != expected:
+        errors.append(f"{filename}: missing or misplaced equation or figure")
+    for label, row in rows:
+        if not re.match(r"[1-9]\d* \| .+? \| ", row) or not LINK.search(row):
+            errors.append(f"{filename}: missing page or proof for {label}")
+    return linked
+
+
+def check_coverage(letter, paper, sources, errors):
+    """Check both guides against the sources and explicit axiom reports."""
     audited = re.findall(r"^#print axioms (Tidal\.[\w.']+)$", sources.get("Audit.lean", ""), re.M)
     names = set(audited)
     if len(names) != len(audited):
         errors.append("Repeated #print axioms entry")
-    locations = theorem_locations(sources)
+    locations = theorem_locations(sources, errors)
     for name in sorted(names - locations.keys()):
         errors.append(f"Missing theorem in source inventory: {name}")
-    refs = re.findall(r"\[`([\w.']+)`\]\((Tidal/[\w/]+\.lean)#L(\d+)\)", index)
-    linked = set()
-    for name, path, line in refs:
-        full = "Tidal." + name
-        linked.add(full)
-        if full not in names or locations.get(full) != (path, int(line)):
-            errors.append(f"Missing audit or stale anchor for {full}: {path}:{line}")
-    required = {"Tidal.AreaWave.existence", "Tidal.Letter.exists_full_letter",
-                "Tidal.Letter.exists_assembled_letter"}
-    if not required.issubset(linked) or index.count(".lean#L") != len(refs):
-        errors.append("Missing main theorem or malformed Lean link in README.md")
-    labels = re.findall(r"^\| (\(\d+\)|Fig\. \d+) \|", index, re.M)
-    expected = [f"({i})" for i in range(1, 29)]
-    expected.insert(6, "Fig. 1")
-    if labels != expected:
-        errors.append("Missing or misplaced equation or figure in the proof guide")
-    return len(labels), len(linked), len(names)
+
+    short = [f"({i})" for i in range(1, 29)]
+    short.insert(6, "Fig. 1")
+    long = [f"({s}.{i})" for s, n in enumerate(EQUATIONS_BY_SECTION, 1) for i in range(1, n + 1)]
+    long.insert(2, "Fig. 1")
+    left = check_guide("README.md", letter, short, names, locations, errors)
+    right = check_guide("RETURNS.md", paper, long, names, locations, errors)
+    required = {"AreaWave.existence", "Letter.exists_full_letter", "Letter.exists_assembled_letter",
+                "Letter.Assembly.Aligned.observedPrice", "Letter.Assembly.Aligned.forecastLaw",
+                "Letter.Assembly.ForecastLaw.critical", "Letter.Assembly.Aligned.attainedDensity"}
+    for name in sorted(required - left):
+        errors.append(f"README.md: missing {name}")
+
+    statements, _, tables = paper.partition("\n## Equations and figure\n")
+    chunks = re.split(r"^### ((?:Theorem|Lemma|Corollary|Proposition) \d+)$", statements, flags=re.M)
+    if not tables or chunks[1::2] != list(PRINCIPAL):
+        errors.append("RETURNS.md: missing or misplaced numbered result or tables")
+    for title, block in zip(chunks[1::2], chunks[2::2]):
+        linked = {name for name, _, _ in LINK.findall(block)}
+        for name in sorted(PRINCIPAL.get(title, set()) - linked):
+            errors.append(f"RETURNS.md: {title} lacks a link to {name}")
+    return len(left), len(right), len(left | right), len(names)
 
 
 def inventory(root, archive):
@@ -192,14 +302,18 @@ def main(*, archive=False):
     missing = TOP_LEVEL - set(tracked)
     if missing:
         errors.append(f"Missing distribution files: {sorted(missing)}")
-    labels, linked, audited = check_coverage(
-        (root / "README.md").read_text(encoding="utf-8"), sources, errors
+    letter, paper, linked, audited = check_coverage(
+        (root / "README.md").read_text(encoding="utf-8"),
+        (root / "RETURNS.md").read_text(encoding="utf-8"), sources, errors
     )
     if errors:
         raise SystemExit("\n".join(errors))
     print(f"Source checks passed: {len(modules)} proof modules, {len(tracked)} source files, "
           f"{len(packages)} pinned dependencies.")
-    print(f"Index: {labels} paper labels, {linked} linked theorems, {audited} explicit axiom reports.")
+    print(f"Letter: 28 numbered equations and Figure 1, {letter} linked theorems.")
+    print(f"Long paper: {len(PRINCIPAL)} numbered results, {sum(EQUATIONS_BY_SECTION)} numbered "
+          f"equations and Figure 1, {paper} linked theorems.")
+    print(f"Both guides: {linked} distinct linked theorems, {audited} explicit axiom reports.")
 
 
 if __name__ == "__main__":

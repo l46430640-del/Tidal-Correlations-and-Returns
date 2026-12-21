@@ -53,8 +53,9 @@ example {δ : ℝ} (hδ : 0 < δ) :
            N.Percentiles ∧ N.Distribution ∧ N.Information ∧
           (∀ l B, ∀ η > 0, N.Forecast l B η) ∧ N.OnePair ∧
           N.Budgets ∧ N.Frontier ∧ N.Threshold ∧ N.Minimax ∧ N.Delay ∧ N.Upper ∧
-          N.Marginal ∧ N.Refined ∧ N.Lower ∧ N.Paired ∧ N.ExactLoss ∧ N.Fork ∧ N.Priority ∧
+          N.Marginal ∧ N.Refined ∧ N.Lower ∧ N.Paired ∧ N.ExactLoss ∧ N.TripleLoss ∧ N.Fork ∧ N.Priority ∧
           N.Bracket ∧ N.Distance ∧ N.Obstruction ∧ N.Targets ∧ N.Joint ∧ N.Universal ∧ N.Autonomous ∧ N.Guessing ∧
+          N.Optimal ∧ N.ForecastLaw ∧ N.SharpLoss ∧
           N.Replay ∧ N.Unavoidable ∧ N.MemoryLimit ∧ N.Recorded ∧ N.Storage ∧
           N.Digital ∧ N.Simulation ∧ N.Emulation ∧ N.Equivalent ∧ N.Automatic ∧
           N.ComparisonBounds ∧ N.Bands ∧ N.Slope ∧
@@ -70,9 +71,9 @@ example {δ : ℝ} (hδ : 0 < δ) :
   obtain ⟨u,σ,hu,ha,hr,S,hm,hs,hv,N,h,he⟩ := h A
   exact ⟨u,σ,hu,ha,hr,S,hm,hs,hv,N,h.full,h.complete,h.copies,h.ordinary,h.percentiles,
     h.distribution,h.information,h.forecast,h.early,h.budgets,h.frontier,h.threshold,h.minimax,
-    h.delay,h.upper,h.marginal,h.refined,h.lower,h.paired,h.exactLoss,h.fork,h.priority,
+    h.delay,h.upper,h.marginal,h.refined,h.lower,h.paired,h.exactLoss,h.tripleLoss,h.fork,h.priority,
     h.bracket,h.distance,h.obstruction,h.dates,h.jointRule,h.universal,h.autonomous,h.guessing,
-    h.replay,h.unavoidable,h.memory,h.recorded,h.storage,h.digital,h.simulation,h.emulation,
+    h.optimal,h.forecastLaw,h.sharpLoss,h.replay,h.unavoidable,h.memory,h.recorded,h.storage,h.digital,h.simulation,h.emulation,
     h.equivalent,h.automatic,h.alternatives,h.bands,h.slope,h.allowance,h.percent,h.steps,h.readout,h.sharp,
     h.ambiguity,h.risks,h.exceptions,h.slips,h.alarms,h.patterns,h.counts,h.limits,
     h.timings,h.lag,he⟩
@@ -99,6 +100,45 @@ example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ 
     ∀ (r : Rider (Data.first d)) (t : Rider (Data.second d)),
       N.feasible R w α = N.atPair R w r t α :=
   h.equivalent R hR w α ha
+
+-- Formula (19), including the two limits defining the observable,
+-- the closed score test and the strict price for the two extremes.
+open Set Filter Topology Tidal Tidal.Letter in
+example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ u S}
+    {v : ℕ → ℕ → ℝ} (h : N.Evidence v) (l : S)
+    (L : Logbook (u 0) C (Selection.record u l)) :
+    let score := fun i => phase.real (Fresh.spell Balance.signature (2*i)) +
+      phase.real (Fresh.spell Balance.signature (2*i+1))
+    (∀ i : ℕ, 0 < i → ∃ F : ℕ → ℝ,
+      (∀ m, Tendsto (Balance.samplePrice L m i) atTop (𝓝 (F m))) ∧
+      Tendsto F atTop (𝓝 (score i))) ∧
+    ∀ α ∈ Ioo (0:ℝ) (1/2), ∃ j, IsLeast {i : ℕ | 0 < i ∧ score i ≤ α} j ∧
+      ∀ w R : ℕ, 1 < R →
+        N.independent R w α = Ioi (2*((w:ℝ)+j)) ∧
+        ∀ (r : Rider (Data.first d)) (t : Rider (Data.second d)),
+          N.atPair R w r t α = Ioi (2*((w:ℝ)+j)) := by
+  obtain ⟨hm,hp⟩ := h.toAligned.observedPrice h.forecastLaw l L
+  refine ⟨hm,fun α ha => ?_⟩
+  obtain ⟨j,hj,he⟩ := hp α ha
+  refine ⟨j,hj,fun w R hR => ?_⟩
+  obtain ⟨_,hi,_,_,hl⟩ := he w R hR
+  exact ⟨hi,hl⟩
+
+-- At every offset the very same rule realizes the exact upper
+-- densities for both failure conventions, including the right endpoint.
+open Set Filter Topology MeasureTheory Tidal Tidal.Letter in
+example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ u S}
+    {v : ℕ → ℕ → ℝ} (h : N.Evidence v) :
+    ∃ J, ∀ w j : ℕ, 0 < j → ∀ c ∈ Ioc (2*((w:ℝ)+j)) (2*((w:ℝ)+j+1)),
+      ∀ b : ℝ, ∀ R : ℕ, 1 < R → ∀ round : Bool,
+      let p := Bell.price c b
+      let P := Bell.only R round (Balance.rule j w J p)
+      ∀ᵐ l ∂volume.restrict S, ∃ hl : l ∈ S,
+        let D := N.defeated (fun _ => Bell.current R p P) w ⟨l,hl⟩
+        let U := {ε | N.Punctual P R w p ⟨l,hl⟩ ε}ᶜ
+        D ⊆ U ∧ ∀ A : Set ℝ, D ⊆ A → A ⊆ U →
+          limsup (fun r => volume.real (Ioo 0 r ∩ A)/r) (𝓝[>] (0:ℝ)) = Warning.error j :=
+  h.toAligned.attainedDensity h.optimal h.sharpLoss
 
 -- At a fixed budget the frequency itself controls the optimal error.
 open Set Filter Topology Real Tidal Tidal.Letter in
@@ -134,9 +174,9 @@ example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ 
     {f : ℕ → ℕ → ℝ} (h : N.Evidence f) (R w : ℕ) (c α : ℝ) (hR : 1 < R)
     (ha : α ∈ Ioo (0:ℝ) (1/2)) (x : Rider (Data.first d)) (y : Rider (Data.second d))
     (hc : c ∈ N.atPair R (w+1) x y α) :
-    ∃ β ∈ Ioo (0:ℝ) (2/3*α), ∀ T : ℕ, 1 < T → c ∈ N.independent T w β := by
-  obtain ⟨β,hβ,_,hu,_⟩ := (h.allowance α ha).from_pair h.equivalent hR ha.1.le hc
-  exact ⟨_,⟨by linarith only [hβ.1],by linarith only [hβ.2]⟩,hu⟩
+    ∃ β ∈ Ioo (0:ℝ) (α/2), ∀ T : ℕ, 1 < T → c ∈ N.independent T w β := by
+  have hi := (Assembly.instruments h.equivalent hR ha.1.le (w+1)).2.2.2.2 x y
+  exact h.forecastLaw.gain hR ha hi hc (by push_cast; linarith)
 
 open Set Tidal Tidal.Letter in
 example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ u S}
@@ -161,18 +201,17 @@ example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ 
     {f : ℕ → ℕ → ℝ} (h : N.Evidence f) (R w : ℕ) (hR : 1 < R)
     (x : Rider (Data.first d)) (y : Rider (Data.second d)) :
     N.independent R w (1/100) = Ioi (2*w+10:ℝ) ∧ N.atPair R w x y (1/100) = Ioi (2*w+10:ℝ) := by
-  obtain ⟨_,hi,_,_,hp⟩ := h.steps.percent w R hR
+  obtain ⟨_,hi,_,_,hp⟩ := h.forecastLaw.percent w R hR
   exact ⟨hi,hp x y⟩
 
--- Both sides of the rounded bounds for arbitrary admissible display models.
+-- Exact open interval and uniform scale for every intermediate instrument.
 open Set Real Tidal Tidal.Letter in
 example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ u S}
     {f : ℕ → ℕ → ℝ} (h : N.Evidence f) (R w : ℕ) (hR : 1 < R)
     (α : ℝ) (ha : α ∈ Ioo (0:ℝ) (1/2)) (F : Set ℝ) (hf : N.Prices R w α F) :
-    sInf F-2*w ∈ Icc (2*(⌈log (1/2/α)/Spelling.rate⌉₊:ℝ))
-      (2*(⌈log (0.92/α)/Spelling.rate⌉₊:ℝ)) ∧
-    sInf F-2*w-2*log (1/α)/Spelling.rate ∈ Icc (-1.5:ℝ) 1.83 :=
-  h.steps.cost_range hR ha hf
+    F = Ioi (2*((w:ℝ)+Balance.index α)) ∧
+    sInf F-2*w-2*log (1/α)/Spelling.rate ∈ Icc (-1.21:ℝ) 1.41 :=
+  ⟨h.forecastLaw.prices hR ha hf,h.forecastLaw.remainder hR ha hf⟩
 
 -- The eastern launch is fixed before taking almost every base;
 -- the western launch may be selected afterwards.
@@ -198,28 +237,41 @@ example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ 
         N.archiveError R w info c ≤ N.blindError R w c ∧ N.blindError R w c ≤ 11/10*F :=
   h.storage.measured hb hR hj hc info
 
--- Check the two-parameter estimate itself, including the order of the limits.
+-- At the critical tolerance the lower price is excluded, and the
+-- minimum loss on each price interval includes the right endpoint.
+open Set Tidal Tidal.Letter in
+example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ u S}
+    {f : ℕ → ℕ → ℝ} (h : N.Evidence f) (R w j : ℕ) (hR : 1 < R) (hj : 0 < j) :
+    N.independent R w (Warning.error j) = Ioi (2*((w:ℝ)+j)) ∧
+    (∀ info, N.archived R w info (Warning.error j) = Ioi (2*((w:ℝ)+j))) ∧
+    ∀ c ∈ Ioc (2*((w:ℝ)+j)) (2*((w:ℝ)+j+1)),
+    ∀ α ∈ Ioo (0:ℝ) (1/2), ∀ F : Set ℝ,
+      N.independent R w α ⊆ F → F ⊆ N.feasible R w α →
+        (c ∈ F ↔ Warning.error j ≤ α) := by
+  obtain ⟨_,hi,_,ha,_⟩ := h.forecastLaw.critical hj w R hR
+  exact ⟨hi,ha,fun _ hc _ hα _ hl hu => h.forecastLaw.minimum hR hj hc hα ⟨hl,hu⟩⟩
+
+-- The remainder, the one-percent price and the observed rate in Theorem 21.
 open Set Filter Topology Real Tidal Tidal.Letter in
 example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ u S}
     {f : ℕ → ℕ → ℝ} (h : N.Evidence f) (R w : ℕ) (α : ℝ)
     (hR : 1 < R) (hα : α ∈ Ioo (0:ℝ) (1/2)) :
     ∃ κ ∈ Ioo (0.92735:ℝ) 0.92743,
-      N.cost R w α-2*w-2*(log (1/α)/κ) ∈ Icc (-1.51:ℝ) 2.7 ∧
-      N.blindCost R w α-2*w-2*(log (1/α)/κ) ∈ Icc (-1.51:ℝ) 2.7 ∧
-      N.localCost R w α-2*w-2*(log (1/α)/κ) ∈ Icc (-1.51:ℝ) 2.7 ∧
-      (∀ info, N.archiveCost R w info α-2*w-2*(log (1/α)/κ) ∈ Icc (-1.51:ℝ) 2.7) ∧
-      (∀ info, N.archiveCost R w info (1/100) ∈ Icc (2*w+10:ℝ) (2*w+12)) ∧
+      N.cost R w α-2*w-2*log (1/α)/κ ∈ Icc (-1.21:ℝ) 1.41 ∧
+      N.blindCost R w α-2*w-2*log (1/α)/κ ∈ Icc (-1.21:ℝ) 1.41 ∧
+      N.localCost R w α-2*w-2*log (1/α)/κ ∈ Icc (-1.21:ℝ) 1.41 ∧
+      (∀ info, N.archiveCost R w info α-2*w-2*log (1/α)/κ ∈ Icc (-1.21:ℝ) 1.41) ∧
+      N.independent R w (1/100) = Ioi (2*w+10:ℝ) ∧
+      (∀ info, N.archived R w info (1/100) = Ioi (2*w+10:ℝ)) ∧
       ∀ b, Assembly.FromBits b →
         Tendsto (fun n : ℕ => log n/Alternation.longest b n) atTop (𝓝 κ) ∧
         (∀ k, ∃ F > (0:ℝ), Tendsto (Spelling.frequency b Spelling.alternating (2*k-1)) atTop (𝓝 F)) ∧
         Tendsto (fun k : ℕ => -log (limUnder atTop (Spelling.frequency b Spelling.alternating (2*k-1)))/k) atTop (𝓝 κ) := by
-  obtain ⟨hl,hu⟩ := h.slope.uniform (w := w) hR hα
-  refine ⟨_,Alternation.digits,⟨?_,?_⟩,(h.alternatives.uniform h.slope hR hα).1,
-    (h.alternatives.uniform h.slope hR hα).2,h.storage.uniform hR hα,
-    h.storage.percent hR w,fun _ hb =>
-    ⟨hb.2.2,fun k => ⟨_,Spelling.stationary_pos k,hb.1.1 k⟩,hb.1.2.1⟩⟩
-  · linarith only [(le_max_right _ _).trans hl]
-  · linarith only [hu]
+  obtain ⟨hc,hl,hb,ha,_⟩ := Assembly.instruments h.equivalent hR hα.1.le w
+  have hr := fun {F} (hf : N.Prices R w α F) => h.forecastLaw.remainder hR hα hf
+  obtain ⟨_,hi,_,ht,_⟩ := h.forecastLaw.percent w R hR
+  exact ⟨_,Alternation.digits,hr hc,hr hb,hr hl,fun i => hr (ha i),hi,ht,fun _ h' =>
+    ⟨h'.2.2,fun k => ⟨_,Spelling.stationary_pos k,h'.1.1 k⟩,h'.1.2.1⟩⟩
 
 -- Even at zero lead the same positive fraction defeats every launch.
 open Set Filter Topology Tidal Tidal.Letter in
@@ -266,6 +318,379 @@ example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ 
           ∀ w, ∀ᶠ ε in 𝓝[V] 0, ∀ R : ℕ, 1 < R → ∀ round, let p := Bell.drifting f b
             N.Unscheduled (Assembly.chime J R round p) R w p a ε :=
   h.automatic
+
+-- Main results of the long article, with physical parameters and the
+-- order of selection of exceptional sets and perturbations made explicit.
+section LongArticle
+open Set Filter Topology MeasureTheory Tidal Real
+open Tidal.Turn Tidal.Geometry Tidal.Quadrature Tidal.Weaver
+
+variable {R ω c θ K A T x C : ℝ} {v : Flux.Screen}
+  {b : Marked.Base} {s f : Model} {o : Orbit}
+
+example (hR : 0 < R) (hω : 0 < ω) (hn : 0 < v 2) (ha : v 0 ≠ 0 ∨ v 1 ≠ 0)
+    (hK : 0 < K) (hb : Regularity.Start (2*π/ω) b) (c θ : ℝ) :
+    ∃! s, Radial.Realizes R ω v c θ K b s :=
+  Radial.wellposed hR hω hn ha hK hb c θ
+
+example {w : Flux.Screen} {d U : ℝ}
+    (hs : Radial.Realizes R ω v c θ K b s) (hf : Radial.Realizes R ω w c d K b f)
+    (hR : 0 < R) (hω : 0 < ω)
+    (hn : 0 < v 2) (hm : 0 < w 2) (ha : v 0 ≠ 0 ∨ v 1 ≠ 0) (hb : w 0 ≠ 0 ∨ w 1 ≠ 0)
+    (he : s.physical (T,x) = f.physical (U,x)) : T = U ∧ s = f :=
+  Radial.one_reading hs hf hR hω hn hm ha hb he
+
+example {κ : ℝ} (h : Returns.Initial s o κ c θ) (T : ℝ) :
+    ∃ D : Finset (AddCircle s.P), D.card ≤ 6 ∧ ∀ x : ℝ, (x : AddCircle s.P) ∉ D →
+      LinearIndependent ℝ ![fderiv ℝ (fun q => (s.scalar q).re) (T,x),
+        fderiv ℝ (fun q => (s.scalar q).im) (T,x)] :=
+  SliceRank.physical h T
+
+example {d : ℝ} (h : FreeFall.Interior s f d) :
+    ∃ E ≥ s.A, ∀ T > E, ∃ D : Finset ℝ, D.card ≤ 6 ∧
+      ∀ x ∈ Insertion.large s.P (FreeFall.inset s.P d), x ∉ D →
+        LinearIndependent ℝ ![fderiv ℝ (fun q => (f.scalar q).re) (T,x),
+          fderiv ℝ (fun q => (f.scalar q).im) (T,x)] :=
+  h.slices
+
+example {D : Set (ℝ × ℝ × Flux.Screen)} (hd : IsCompact D)
+    (hv : ∀ d ∈ D, 0 < d.1 ∧ 0 < d.2.1 ∧ 0 < d.2.2 2 ∧ (d.2.2 0 ≠ 0 ∨ d.2.2 1 ≠ 0)) :
+    ∃ a > (0:ℝ), ∃ l > (0:ℝ), ∀ᶠ T in atTop,
+    ∀ R ω v, (R,ω,v) ∈ D → ∀ c θ K b s, Radial.Realizes R ω v c θ K b s → ∀ x,
+      a*T^2 ≤ Model.R (T,x)^6*‖s.scalar (T,x)‖/(K^4*ω^2) ∧
+      exp (l*√T) ≤ Replica.left s x T^8*‖s.scalar (T,x)‖^3/(K^4*ω^8*T^8) :=
+  Radial.compact hd hv
+
+open Tidal.FreeFall
+
+example (hR : 0 < R) (hω : 0 < ω) :
+    ∀ᵐ v : Flux.Screen ∂volume, 0 < v 2 →
+    ∃ o : Orbit, o.a = 0 ∧ State.chart o 0 = Radial.chart R ω v ∧
+    ∃ C ≥ 1, Generic.Survey o C ∧
+    ∀ c θ K b, 0 < K → Regularity.Start (2*π/ω) b →
+      ∃ s, Radial.Realizes R ω v c θ K b s ∧ Radial.History s o c θ ω ∧
+        Returns.Statistics s (Returns.base o (log ω) c θ) C ∧ Periods.finiteTravel s ∧
+        (∀ μ, ∀ᵐ q ∂volume, Oscillates s μ q ∧
+          Tetrad.Typical s (Returns.base o (log ω) c θ) C μ q) ∧
+        ∃ (Y : ℕ → World) (U : ℕ → Set ℝ), ∃ hY : ∀ n, Solution s.P (Y n),
+          Preserve.Covers s (X := fun _ => s.g) (fun _ => s.solution) hY (fun _ => s.g) U :=
+  Radial.population hR hω
+
+example (hR : 0 < R) (hω : 0 < ω) :
+    ∀ᵐ v : Ribbon.Datum ∂volume, 0 < v 1 → Radial.Laws R ω ![0,v 0,v 1,v 2] :=
+  Radial.zeros hR hω
+
+example (hR : 0 < R) (hω : 0 < ω) (hn : 0 < v 2) (ha : v 0 ≠ 0 ∨ v 1 ≠ 0)
+    (hK : 0 < K) (hb : Regularity.Start (2*π/ω) b) (c θ : ℝ) :
+    ∃ s o, Radial.Realizes R ω v c θ K b s ∧ Radial.History s o c θ ω ∧
+      ∃ (X Y : ℕ → World) (U : ℕ → Set ℝ), ∃ (hX : ∀ n, Solution s.P (X n))
+        (hY : ∀ n, Solution s.P (Y n)),
+        (∀ n, Arrivals.Typical (change s (hX n))) ∧ Universal.Family s hX hY X U ∧
+        ∀ S f, Arrivals.Request S f → ∃ u : ℕ → ℕ, StrictMono u ∧
+          Preserve.Outcome s (X := X ∘ u) (Y := Y ∘ u) (fun n => hX (u n))
+            (fun n => hY (u n)) (X ∘ u) (U ∘ u) S f ∧
+        ∀ᶠ x in residual ℝ, x ∈ Icc 0 s.P →
+          Universal.Rich s (Y := Y ∘ u) (fun n => hY (u n)) (X ∘ u) (U ∘ u) x :=
+  Radial.existence hR hω hn ha hK hb c θ
+
+example {κ : ℝ} (h : Returns.Initial s o κ c θ) (hs : Generic.Survey o C) :
+    ∃ (Y : ℕ → World) (U : ℕ → Set ℝ), ∃ hY : ∀ n, Solution s.P (Y n),
+    Universal.Family s (X := fun _ => s.g) (fun _ => s.solution) hY (fun _ => s.g) U ∧
+    ∀ S f, Arrivals.Request S f → ∃ u : ℕ → ℕ, StrictMono u ∧
+      Preserve.Outcome s (X := fun _ => s.g) (Y := Y ∘ u) (fun _ => s.solution)
+        (fun n => hY (u n)) (fun _ => s.g) (U ∘ u) S f ∧
+        ∀ᶠ x in residual ℝ, x ∈ Icc 0 s.P →
+          Universal.Rich s (Y := Y ∘ u) (fun n => hY (u n)) (fun _ => s.g) (U ∘ u) x :=
+  Preserve.original h hs
+
+example (h : Homogeneous.Branch s.P s.g) :
+    ∃ (Z Y : ℕ → World) (U : ℕ → Set ℝ), ∃ hY : ∀ n, Solution s.P (Y n),
+      (∀ n, Insertion.Source s.P (Z n)) ∧
+      Universal.Family s (X := fun _ => s.g) (fun _ => s.solution) hY Z U ∧
+      ∀ S f, Arrivals.Request S f → ∃ u : ℕ → ℕ, StrictMono u ∧
+        Preserve.Outcome s (X := fun _ => s.g) (Y := Y ∘ u) (fun _ => s.solution)
+          (fun n => hY (u n)) (Z ∘ u) (U ∘ u) S f ∧
+        ∀ᶠ x in residual ℝ, x ∈ Icc 0 s.P →
+          Universal.Rich s (Y := Y ∘ u) (fun n => hY (u n)) (Z ∘ u) (U ∘ u) x :=
+  Preserve.starting h
+
+open Tidal.Arrivals Tidal.Pilot
+
+example {Y X Z : ℕ → World} {U : ℕ → Set ℝ}
+    {hX : ∀ n, Solution s.P (X n)} {hY : ∀ n, Solution s.P (Y n)}
+    (h : Universal.Family s hX hY Z U) :
+    ∃ a : Universal.Audience s.P, ∀ (I : ℕ → Set ℝ) (F : ℕ → ℝ → ℝ),
+    (∀ j, Request (I j) (F j)) → ∀ δ : ℕ → ℝ, (∀ j, 0 < δ j) → ∀ M : ℕ → ℝ,
+    ∀ J : ℕ → Set ℝ, (∀ j, IsClosed (J j) ∧ ContinuousOn (Prescription.tag (I j) (F j)) (J j)) →
+    ∀ b : ℕ → ℕ, ∃ u : ℕ → ℕ, StrictMono u ∧
+      Fits s (X := X ∘ u) (Y := Y ∘ u) (fun j => hX (u j)) (fun j => hY (u j))
+        (Z ∘ u) (U ∘ u) I F δ M ∧
+      ∀ j, b j ≤ u j ∧
+        (∀ x ∈ a.normal (u j), x ∈ J j → Standing (change s (hY (u j))) (Z (u j))
+          (U (u j)) (I j) (F j) (Arrivals.error δ j) x) ∧
+        ∀ μ, ∀ q ∈ a.launch (u j) μ, label (change s (hX (u j))) μ q ∈ J j →
+          Moving (change s (hY (u j))) (Z (u j)) (I j) (F j) (Arrivals.error δ j)
+            (label (change s (hX (u j))) μ q) μ q :=
+  h.select
+
+example {Y X Z : ℕ → World} {U I : ℕ → Set ℝ} {F : ℕ → ℝ → ℝ}
+    {hX : ∀ n, Solution s.P (X n)} {hY : ∀ n, Solution s.P (Y n)}
+    (h : Universal.Family s hX hY Z U) (hf : ∀ j, Request (I j) (F j))
+    {δ : ℕ → ℝ} (hδ : ∀ j, 0 < δ j) (M : ℕ → ℝ) :
+    ∃ u : ℕ → ℕ, StrictMono u ∧
+      Fits s (X := X ∘ u) (Y := Y ∘ u) (fun j => hX (u j)) (fun j => hY (u j))
+        (Z ∘ u) (U ∘ u) I F δ M ∧
+      ∀ᶠ x in residual ℝ, x ∈ Icc 0 s.P →
+      ∀ (m : ℕ) (v : Fin m → ℝ), (∀ i, v i = 0 ∨ 1 ≤ v i) →
+      ∀ ε : ℝ, 0 < ε → ∃ᶠ n in atTop, ∀ i : Fin m,
+      (v i = 0 ∧ Mosaic.Tail (Z (u (n+i))) (Y (u (n+i))) (fun _ => x) ∧
+        Records.Returns (change s (hY (u (n+i)))) x) ∨
+      (1 ≤ v i ∧ x ∈ U (u (n+i)) ∧ |Island.parameter (Y (u (n+i))) x - v i| < ε) :=
+  h.both hf hδ M
+
+end LongArticle
+
+section ReturnsAndGeodesics
+open Set Filter Topology MeasureTheory Tidal Real Tidal.Geometry Tidal.Turn
+
+open Tidal.Returns in
+example :
+    ∃ α ∈ Ioo (3/8:ℝ) (1/2),
+      IsLeast (Set.range fun t : Set.Ioi (0:ℝ) =>
+        (∫ x in (0:ℝ)..(t:ℝ), cos x^2)/(t:ℝ)) α ∧
+      (∀ {s o κ c θ A B}, Initial s o κ c θ → A ≤ B →
+        let f := state s κ θ
+        f A 1 = 0 →
+        α*total f A B ≤ kinetic f A B ∧ amplitudeSq (f A) ≤ bound f α A B) ∧
+      ∀ {β δ κ P K b}, α < β → 0 < δ → exp κ*P = 2*π → 0 < K → Regularity.Start P b →
+        ∀ A c θ, ∃ (s : Model) (o : Orbit) (B : ℝ),
+          s.A = A ∧ s.K = K ∧ s.b = b ∧ s.P = P ∧ Initial s o κ c θ ∧ B ∈ Ioo A (A+δ) ∧
+          let f := state s κ θ
+          f A 1 = 0 ∧ kinetic f A B < β*total f A B ∧ bound f β A B < amplitudeSq (f A) :=
+  Returns.optimal_fraction
+
+open Tidal.Periods Tidal.Transport
+variable {s : Model} {r : Replica.Reference}
+
+example (h : Radial s r) (μ : Pilot.Plane) :
+    let _ : Fact (0 < s.P) := ⟨s.period⟩
+    MeasurePreserving (Impulses.impulse s μ) volume (ENNReal.ofReal s.P • volume) := by
+  let _ : Fact (0 < s.P) := ⟨s.period⟩
+  exact Impulses.cylinder_law h μ
+
+-- These two assertions also apply at infinite optical length.
+example (h : Radial s r) : IsClosedEmbedding (AtRest.restore s r) :=
+  AtRest.torus h
+
+example (h : Radial s r) (w : Phase s.P) :
+    w ∈ Set.range (AtRest.restore s r) ↔
+      w.1.1 = 0 ∧ Impulses.impulse s w.1.1 w.1.2 = 0 :=
+  AtRest.characterize h w
+
+example (h : Radial s r) (hf : finiteTravel s) :
+    let _ : Fact (0 < s.P) := ⟨s.period⟩
+    (∃ e : Phase s.P ≃ₜ Phase s.P, (e : Phase s.P → Phase s.P) = fullMap s.P (finish s) ∧
+      MeasurePreserving e volume volume ∧
+      TendstoLocallyUniformly (fun T => fullMap s.P (flow s T)) e atTop ∧
+      TendstoLocallyUniformly (fun T => fullMap s.P (inverse s T)) e.symm atTop) ∧
+    ∀ μ, ∃ f : Cylinder s.P ≃ₜ Cylinder s.P,
+      (f : Cylinder s.P → Cylinder s.P) = reduced s.P (endPlane s μ) ∧
+      MeasurePreserving f volume volume ∧
+      TendstoLocallyUniformly (fun T => reduced s.P (evolve s μ T)) f atTop ∧
+      TendstoLocallyUniformly (fun T => reduced s.P (slice (inverse s T) μ)) f.symm atTop :=
+  Periods.geodesic_data h hf
+
+end ReturnsAndGeodesics
+
+section MovingFrame
+open Set Filter Topology Tidal Real Tidal.Geometry Tidal.Tetrad Tidal.Letter
+variable {s : Model} {r : Replica.Reference} {μ q : Pilot.Plane}
+  {l d A y C D : ℝ} {b : Letter.Logbook A C y}
+  (f : Generic.Excerpt r.o (Tetrad.angle s r μ q) (Tetrad.velocity s r μ q) d b)
+  (h : Transport.Radial s r) (hw : Optical.Travel r.o l)
+
+include f h in
+example (B : ℝ) :
+    ∀ᶠ i in atTop, ∀ e, Attached s μ q (announcement r d b i) e →
+      ∀ N, Optics.weight (reading s μ q (announcement r d b i) e-N) ≤ B →
+      Appointment s μ q (announcement r d b i) (era r d b i) (Letter.wait N) :=
+  Tetrad.noisy_trigger f h B
+
+include f h hw in
+example (hD : 0 < D) :
+    ∃ K > 0, ∀ᶠ i in atTop, ∀ T ∈ band r d b i, ∀ e, Attached s μ q T e →
+    ∀ N, sufficient (reading s μ q T e) N (era r d b i) (K*log (era r d b i)) →
+    ∀ R : Readout.Reading, R.From N →
+      Reading s r μ q b d i T D (R.decode.phase+1) R.decode.duration R.fast ∧
+      Resolved (reading s μ q T e) N R (exp (-(D*log (era r d b i)))) :=
+  Tetrad.noisy_shape f h hw hD
+
+end MovingFrame
+
+section AgreementAndMeasurement
+open Set Filter Topology MeasureTheory Tidal Real
+
+open BianchiIX Tidal.Deviation Tidal.Calibration Tidal.Letter Tidal.Tube
+open Tidal.Mixing (I)
+example {W : ℕ → ℕ → ℝ} (hw : ∀ k i, W k i ∈ I) :
+    ∀ᵐ p ∂area, ∀ i j k, Laws (W k) (moves i j p) ∧ Laws (W k) (moves j i p.swap) :=
+  Tube.accidental hw
+
+open Tidal.Tides Tidal.Spectral Tidal.Optics Tidal.Precision Tidal.Critical
+open Tidal.Cost Tidal.Tangent
+open scoped Matrix.Norms.Frobenius
+example {M : Mat} (p : Tide M) (he : special M ∉ Complex.ofReal '' Icc (0:ℝ) 1) :
+    ∃ V t, Ray M V t ∧ 0 < Tangent.coefficient M V t ∧
+      ∀ (D : ℝ → Guard.Reports) (P : ℝ → Mat), Worst D M P →
+        Tendsto (fun s => s^degree V*(‖special (P s)-special M‖/‖special M‖))
+          (𝓝[>] 0) (𝓝 (Tangent.coefficient M V t)) :=
+  Tangent.classification p he
+
+end AgreementAndMeasurement
+
+section LocalPrescription
+open Set Filter Topology MeasureTheory Tidal
+open Tidal.Bounds Tidal.Strip Tidal.Jets Tidal.Singular Tidal.Realize
+variable {α : Type*} {s : Scale α} {A : α → ℝ} {m : ℕ} {δ G : ℝ}
+variable {d : α → Vector m}
+
+example (h : Input s A d δ G) (b : α → ℝ) (k : ℕ) (j : ℝ) :
+    ∃ K, 0 < K ∧ ∀ᶠ i in s.l, ∃ w q N B,
+      Result (d i) (A i) (b i) (s.size (-K) i) (s.size K i) δ (s.size j i) k w q N B ∧
+      RegularOn (A i) (s.size (-K) i) w :=
+  Realize.smooth_prescription h b k j
+
+example (h : Input s A d δ G) (b : α → ℝ) (j : ℝ) :
+    ∃ K, 0 < K ∧ ∀ᶠ i in s.l, ∃ w q N B,
+      Result (d i) (A i) (b i) (s.size (-K) i) (s.size K i) δ (s.size j i) 0 w q N B ∧
+      RegularOn (A i) (s.size (-K) i) w ∧
+      ∀ x, |x| ≤ s.size (-K) i → ∀ f : Option Field, ∀ n : ℕ,
+        |iteratedDeriv n (measured w (A i) f) x| ≤ n.factorial * s.size K i ^ (n+1) :=
+  Realize.analytic_prescription h b j
+
+end LocalPrescription
+
+section BackwardEvolution
+open Set Filter Topology MeasureTheory Tidal Tidal.Disk
+variable {X ι : Type*} [NormedAddCommGroup X] [NormedSpace ℂ X] [Fintype ι] [DecidableEq ι]
+  {S : Set ℝ} {L : ℝ → X → ι → ℂ} {ε : ℝ → ℝ} {e : X}
+  {A : ℝ → X → (ι → ℂ) → ι → ℂ}
+  {B : ℝ → X → (ι → ℂ) → (ι → ℂ) →L[ℂ] (ι → ℂ)}
+
+example [FiniteDimensional ℂ X] (I : Segment S)
+    (he : ‖e‖ ≤ 1) (h : Diagonal S L) (ha : Hol S A) (hb : Hol S B)
+    (hn : ∀ t ∈ S, 0 ≤ ε t) (hi : IntegrableOn ε S)
+    (hm : 512 * ((Fintype.card ι : ℝ) + 1) * (∫ s in S, ε s) ≤ 1)
+    (hA : ∀ t ∈ S, ∀ x, ‖x‖ < 1 → ∀ v, ‖v‖ < 1 → ∀ i, ‖A t x v i‖ ≤ ε t)
+    (hB : ∀ t ∈ S, ∀ x, ‖x‖ < 1 → ∀ v, ‖v‖ < 1 → ∀ i j,
+      ‖B t x v (Pi.single j 1) i‖ ≤ ε t) :
+    ∃ u, Terminal S (fun s => (Fintype.card ι + 1 : ℝ) * ε s) e L A B u ∧
+      ∀ t ∈ S, ∀ x, ‖x‖ < 1/2 → ‖u t x‖ ≤
+        4 * (Fintype.card ι + 1 : ℝ) * remaining S ε t :=
+  Disk.backward_entries I he h ha hb hn hi hm hA hB
+
+end BackwardEvolution
+
+section ClockComparison
+open Set Filter Topology Tidal Tidal.FreeFall Tidal.Geometry Tidal.Quadrature
+open Tidal.ClockLimit
+
+variable {s : Model} {X Y Z : ℕ → World} {U : ℕ → Set ℝ}
+  {hX : ∀ n, Solution s.P (X n)} {hY : ∀ n, Solution s.P (Y n)}
+
+example (h : Universal.Family s hX hY Z U)
+    (h₀ : (∃ o κ c θ, Returns.Initial s o κ c θ) ∨ Homogeneous.Uniform s.P s.g) :
+    Stable s hY ∧ ∀ ε > (0:ℝ), ∀ᶠ n in atTop, ∀ b : Regularity.Launch, b.2 0 ∈ Icc 0 s.P →
+      ∀ d : Bool, ClockLimit.Close s (change s (hY n)) d b ε := by
+  apply observation _ hY h.approximation.convergence
+  rcases h₀ with ⟨_,_,_,_,h⟩|h
+  · exact ClockLimit.radial h
+  exact ClockLimit.homogeneous h
+
+example (h : Stable s hY) (K : Set Regularity.Launch) (hK : IsCompact K)
+    (B ε : ℝ) (hε : 0 < ε) :
+    ∀ᶠ n in atTop, ∀ d : Bool, ∀ b ∈ K, ClockLimit.Close s (change s (hY n)) d b ε ∧
+      ∀ t ∈ Icc s.A B, ∃ w ≥ s.A,
+        ClockLimit.elapsed (change s (hY n)) d b w = ClockLimit.elapsed s d b t ∧ |w-t| < ε ∧
+        dist (signal (change s (hY n)) d b w) (signal s d b t) < ε := h K hK B ε hε
+
+end ClockComparison
+
+section HomogeneousMetric
+open Set Tidal Tidal.Geometry Tidal.Homogeneous Tidal.KasnerChart
+open scoped ContDiff
+
+example {s : Model} (h : Branch s.P s.g) :
+    ∃ α β, Roots s.g α β ∧ 1 < parameter s.g β ∧ parameter s.g β = √(α/β) ∧
+    ContDiff ℝ ∞ (chart s α β) ∧
+    ContDiffOn ℝ ∞ (unchart h α β) (Ioi 0 ×ˢ univ) ∧
+    Set.BijOn (chart s α β) univ (Ioi 0 ×ˢ univ) ∧
+    Set.InvOn (chart s α β) (unchart h α β) (Ioi 0 ×ˢ univ) univ ∧
+    (∀ t x, Replica.left s x t = remain s t ∧ remain s t * s.theta (t,x) = 1) ∧
+    (∀ p : Space, ∀ v w, s.metric (p.1,p.2 2) v w =
+      kasner s α β (chart s α β p).1 (fderiv ℝ (chart s α β) p (direction v))
+        (fderiv ℝ (chart s α β) p (direction w))) ∧
+    (∀ z a b, straighten s α β (z+![a,b,s.P]) =
+      straighten s α β z+straighten s α β ![a,b,s.P]) :=
+  KasnerChart.complete h
+
+end HomogeneousMetric
+
+section MarkedOrientation
+open Tidal Tidal.Geometry Tidal.Frame Tidal.Hodge
+variable (s : Model) (p : Weaver.Point) (a b : ℝ)
+
+example (i j : Axis) :
+    Frame.sign j * covariant s p a b i j + Frame.sign i * covariant s p a b j i = 0 :=
+  Hodge.killing s p a b i j
+
+example :
+    contract (fun k => contract (fun l =>
+      (contract fun i => contract fun j =>
+        volumeForm i j k l * field s p 1 0 i * field s p 0 1 j) *
+        (Frame.sign l * covariant s p a b l k))) = s.K*b :=
+  (Hodge.oriented s p a b).1
+
+example :
+    Hodge.product (weyl s p) (weyl s p) = 8*(s.scalar p).re ∧
+    Hodge.product (weyl s p) (dual (weyl s p)) = 8*(s.scalar p).im :=
+  Hodge.quadratic s p
+
+end MarkedOrientation
+
+section TerminalMomentum
+open Set Filter Topology Tidal Real Tidal.Geometry Tidal.ImpulseLimit
+open Tidal.Transport Tidal.Scattering
+variable {s : Model} {r : Replica.Reference} {T : ℝ} {g : FinalGauge r.o r.offset}
+
+example (h : Radial s r) (hT : s.A ≤ T) (μ q : Pilot.Plane) :
+    s.K * |Transport.error s r g μ q T| ≤
+      √(1 + 4*(μ 0)^2)*(exp (-T)*r.o.h (r.time T)) :=
+  h.estimate g hT μ q
+
+example (h : Radial s r) (hT : s.A ≤ T) (μ q : Pilot.Plane) :
+    let v := r.time T
+    let θ := r.angle (FreeFall.track s μ q T)
+    |s.K*(Transport.kinetic s μ q T-Transport.residual s μ q) -
+      2*r.o.n v*(μ 1-r.c*μ 0) + μ 0*(4*r.o.n v^2+r.o.φ v)/exp r.κ| ≤
+      √(1+4*(μ 0)^2)*(exp (-T)*r.o.h v) +
+      |μ 0| *|cos θ| *r.o.n v*√(4*r.o.n v^2+2*r.o.φ v)/exp r.κ :=
+  ImpulseLimit.current h hT μ q
+
+example : TendstoLocallyUniformlyOn sample value atTop {z | active z} :=
+  ImpulseLimit.approximation
+
+example : ContinuousOn endValue {y | admissible y} := ImpulseLimit.stability
+
+example {R ω c θ K : ℝ} {v : Flux.Screen} {b : Marked.Base}
+    (hs : Tidal.Radial.Realizes R ω v c θ K b s) (hR : 0 < R) (hω : 0 < ω)
+    (hn : 0 < v 2) (ha : v 0 ≠ 0 ∨ v 1 ≠ 0) (μ q : Pilot.Plane) :
+    let y : Report := ((R,ω,v),K,![μ 0,μ 1-c*μ 0],
+      ![θ+ω*q 0,q 1-Transport.shift s μ (q 0)])
+    admissible y ∧ Transport.residual s μ q = endValue y :=
+  ImpulseLimit.physical hs hR hω hn ha μ q
+
+end TerminalMomentum
 
 #print axioms Tidal.Turn.one_turn
 #print axioms Tidal.Cuts.classify_pulse
@@ -470,7 +895,6 @@ example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ 
 #print axioms Tidal.Duration.Schedule.watch_close
 #print axioms Tidal.Duration.Schedule.limit
 #print axioms Tidal.Uniqueness.momentum_lower
-#print axioms Tidal.Uniqueness.amp_lower
 #print axioms Tidal.Uniqueness.injective
 #print axioms Tidal.Uniqueness.canonical
 #print axioms Tidal.Uniqueness.unique_limit
@@ -2980,3 +3404,2956 @@ example {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ} {N : Assembly δ d C σ 
 #print axioms Tidal.Letter.Assembly.TripleLoss.forced
 #print axioms Tidal.Letter.Assembly.Forced.excludes
 #print axioms Tidal.Letter.Assembly.Aligned.lower_price
+#print axioms Tidal.Balance.transfer
+#print axioms Tidal.Balance.shares
+#print axioms Tidal.Balance.quota_eq
+#print axioms Tidal.Balance.equalize
+#print axioms Tidal.Balance.correct
+#print axioms Tidal.Balance.extremal
+#print axioms Tidal.Balance.value_max
+#print axioms Tidal.Balance.zone_law
+#print axioms Tidal.Balance.error_eq
+#print axioms Tidal.Balance.pool_loss
+#print axioms Tidal.Balance.shaped
+#print axioms Tidal.Balance.dispersed
+#print axioms Tidal.Balance.Side.bound
+#print axioms Tidal.Balance.Bundle.allow
+#print axioms Tidal.Balance.price_range
+#print axioms Tidal.Balance.price_step
+#print axioms Tidal.Balance.decrease
+#print axioms Tidal.Balance.Shape.density
+#print axioms Tidal.Balance.cap_pair
+#print axioms Tidal.Balance.pooled
+#print axioms Tidal.Balance.included
+#print axioms Tidal.Balance.main_cover
+#print axioms Tidal.Balance.extra_cover
+#print axioms Tidal.Spelling.groups
+#print axioms Tidal.Spelling.fixed_rate
+#print axioms Tidal.Balance.short_rate
+#print axioms Tidal.Balance.tall_rate
+#print axioms Tidal.Balance.merged
+#print axioms Tidal.Balance.phase_rate
+#print axioms Tidal.Balance.exceptional
+#print axioms Tidal.Deadline.bonus_top
+#print axioms Tidal.Deadline.Clear.guide
+#print axioms Tidal.Deadline.pay_with
+#print axioms Tidal.Deadline.Clear.report_with
+#print axioms Tidal.Balance.need_forecast
+#print axioms Tidal.Balance.tests_stable
+#print axioms Tidal.Balance.robust
+#print axioms Tidal.Balance.tail_bound
+#print axioms Tidal.Balance.read_pair
+#print axioms Tidal.Balance.predict_eq
+#print axioms Tidal.Balance.exact_date
+#print axioms Tidal.Balance.rings
+#print axioms Tidal.Balance.allowance_small
+#print axioms Tidal.Balance.enough_late
+#print axioms Tidal.Balance.total
+#print axioms Tidal.Balance.spatial
+#print axioms Tidal.Letter.Assembly.Lag.allowFor
+#print axioms Tidal.Letter.Assembly.Lag.optimal
+#print axioms Tidal.Letter.Assembly.Aligned.attain
+#print axioms Tidal.Balance.critical_pos
+#print axioms Tidal.Balance.decreasing
+#print axioms Tidal.Balance.critical_zero
+#print axioms Tidal.Balance.index_le
+#print axioms Tidal.Balance.index_pos
+#print axioms Tidal.Balance.index_eq
+#print axioms Tidal.Balance.at_critical
+#print axioms Tidal.Letter.Assembly.Equivalent.exactPrice
+#print axioms Tidal.Letter.Assembly.Aligned.forecastLaw
+#print axioms Tidal.Letter.Assembly.ForecastLaw.step
+#print axioms Tidal.Letter.Assembly.ForecastLaw.critical
+#print axioms Tidal.Letter.Assembly.ForecastLaw.minimum
+#print axioms Tidal.Balance.selection
+#print axioms Tidal.Balance.after_bounds
+#print axioms Tidal.Balance.conditional
+#print axioms Tidal.Balance.zones
+#print axioms Tidal.Balance.signature_price
+#print axioms Tidal.Balance.empirical
+#print axioms Tidal.Balance.measured
+#print axioms Tidal.Letter.Assembly.Aligned.measuredError
+#print axioms Tidal.Balance.double_gain
+#print axioms Tidal.Letter.Assembly.ForecastLaw.gain
+#print axioms Tidal.Letter.Assembly.Forced.calibrated
+#print axioms Tidal.Letter.Assembly.Forced.replay
+#print axioms Tidal.Letter.Assembly.Aligned.sharpLoss
+#print axioms Tidal.Letter.Assembly.error_scale
+#print axioms Tidal.Letter.Assembly.index_remainder
+#print axioms Tidal.Letter.Assembly.ForecastLaw.remainder
+#print axioms Tidal.Letter.Assembly.ForecastLaw.percent
+#print axioms Tidal.Letter.Assembly.ForecastLaw.least
+#print axioms Tidal.Letter.Assembly.Aligned.measuredMinimum
+#print axioms Tidal.Letter.Assembly.Aligned.attainedDensity
+#print axioms Tidal.Letter.Assembly.Aligned.observedPrice
+#print axioms Tidal.Letter.Assembly.ForecastLaw.prices
+#print axioms Tidal.Balance.cut_load
+#print axioms Tidal.Balance.off
+#print axioms Tidal.Balance.quota_least
+#print axioms Tidal.Disk.Clock.substitute
+#print axioms Tidal.Disk.Clock.integrate_cost
+#print axioms Tidal.Disk.Clock.integrate_slopeCost
+#print axioms Tidal.Disk.cauchy
+#print axioms Tidal.Disk.cauchy_lip
+#print axioms Tidal.Disk.uniform_holo
+#print axioms Tidal.Disk.continuous_fderiv
+#print axioms Tidal.Disk.variation
+#print axioms Tidal.Disk.Source.gradient
+#print axioms Tidal.Disk.Source.derivative
+#print axioms Tidal.Disk.Source.estimate
+#print axioms Tidal.Disk.Source.regular
+#print axioms Tidal.Disk.Evolution.contraction
+#print axioms Tidal.Disk.Contraction.remainder
+#print axioms Tidal.Disk.Evolution.small
+#print axioms Tidal.Disk.Evolution.integral_eq
+#print axioms Tidal.Disk.Evolution.tail_estimate
+#print axioms Tidal.Disk.Diagonal.flow
+#print axioms Tidal.Disk.Evolution.derivative
+#print axioms Tidal.Disk.Evolution.real_solution
+#print axioms Tidal.Disk.Evolution.gradient_estimate
+#print axioms Tidal.Disk.backward
+#print axioms Tidal.Disk.matrix_bound
+#print axioms Tidal.Disk.backward_entries
+#print axioms Tidal.Jets.Pass.stable
+#print axioms Tidal.Jets.Pass.preserves
+#print axioms Tidal.Jets.Approx.matching
+#print axioms Tidal.Jets.complete
+#print axioms Tidal.Jets.differentiate_primitive
+#print axioms Tidal.Jets.prescription
+#print axioms Tidal.Jets.taylor_spec
+#print axioms Tidal.Jets.prescribe_real
+#print axioms Tidal.Bounds.Tame.variation
+#print axioms Tidal.Bounds.Tame.apart
+#print axioms Tidal.Bounds.Tame.derivative
+#print axioms Tidal.Bounds.Tame.primitive
+#print axioms Tidal.Bounds.controlled_prescription
+#print axioms Tidal.Bounds.Tame.subexp
+#print axioms Tidal.Bounds.polynomial_family
+#print axioms Tidal.Bounds.Rapid.gradient
+#print axioms Tidal.Bounds.Rapid.iterate
+#print axioms Tidal.Bounds.correct_ball
+#print axioms Tidal.Bounds.Rapid.correct
+#print axioms Tidal.Bounds.match_jet
+#print axioms Tidal.Jets.line_at
+#print axioms Tidal.Jets.line_real_jets
+#print axioms Tidal.Bounds.exact_parameters
+#print axioms Tidal.Bounds.exact_jets
+#print axioms Tidal.Bounds.Tame.real_bounds
+#print axioms Tidal.Strip.LinearJet.evaluate
+#print axioms Tidal.Strip.solve_unit
+#print axioms Tidal.Strip.restore_diff
+#print axioms Tidal.Strip.Coefficients.solve
+#print axioms Tidal.Strip.envelope
+#print axioms Tidal.Strip.System.coefficients
+#print axioms Tidal.Strip.System.solve
+#print axioms Tidal.Strip.Family.rapid
+#print axioms Tidal.Strip.Regular.spatial
+#print axioms Tidal.Strip.Fast.iterate
+#print axioms Tidal.Strip.Fast.at_time
+#print axioms Tidal.Singular.Free.affine
+#print axioms Tidal.Singular.Prepared.forcing
+#print axioms Tidal.Singular.Margins.clearance
+#print axioms Tidal.Singular.Margins.prepared
+#print axioms Tidal.Singular.Margins.system
+#print axioms Tidal.Singular.Margins.solve
+#print axioms Tidal.Strip.mixed
+#print axioms Tidal.Strip.Time.spatial
+#print axioms Tidal.Strip.Time.vanish
+#print axioms Tidal.LocalWave.cancel
+#print axioms Tidal.LocalWave.Flow.momentum
+#print axioms Tidal.LocalWave.Flow.exact_of_slice
+#print axioms Tidal.LocalWave.Flow.exact_of_decay
+#print axioms Tidal.Singular.Free.physical
+#print axioms Tidal.Singular.Weighted.accurate
+#print axioms Tidal.Singular.Weighted.slope_error
+#print axioms Tidal.Singular.Weighted.derivatives
+#print axioms Tidal.Singular.Weighted.flow
+#print axioms Tidal.Strip.derivative_extend
+#print axioms Tidal.Singular.Central.balanced
+#print axioms Tidal.Singular.Central.margins
+#print axioms Tidal.Singular.Weighted.scaled_small
+#print axioms Tidal.Singular.Weighted.exact
+#print axioms Tidal.Strip.Fast.primitive
+#print axioms Tidal.LocalWave.Flow.potential_at_infinity
+#print axioms Tidal.Singular.Weighted.inverse
+#print axioms Tidal.Singular.terminal
+#print axioms Tidal.Singular.Terminal.initial
+#print axioms Tidal.Singular.Terminal.derivatives
+#print axioms Tidal.Singular.adjusted_terminal
+#print axioms Tidal.Strip.Variation.mul
+#print axioms Tidal.Strip.Variation.exp
+#print axioms Tidal.Leg.align
+#print axioms Tidal.Leg.affine
+#print axioms Tidal.Leg.Frame.acc_var
+#print axioms Tidal.Leg.Frame.forcing
+#print axioms Tidal.Leg.Frame.solve
+#print axioms Tidal.Leg.speed_rate
+#print axioms Tidal.Leg.Correction.rebuildT
+#print axioms Tidal.Leg.Correction.flow
+#print axioms Tidal.Leg.change_rhs
+#print axioms Tidal.Leg.Flow.physical
+#print axioms Tidal.Strip.Window.amplify
+#print axioms Tidal.Leg.Comparison.frame
+#print axioms Tidal.Leg.Comparison.prepare
+#print axioms Tidal.Leg.Comparison.produce
+#print axioms Tidal.LocalWave.Exact.valid
+#print axioms Tidal.Leg.Comparison.transport
+#print axioms Tidal.Leg.Passage.slice
+#print axioms Tidal.Leg.Passage.derivatives
+#print axioms Tidal.Strip.Window.primitive
+#print axioms Tidal.LocalWave.Flow.potential
+#print axioms Tidal.Strip.Datum.logAbs
+#print axioms Tidal.Strip.logAbs_small
+#print axioms Tidal.Soliton.Thin.roof_right
+#print axioms Tidal.Soliton.Thin.tilt_right
+#print axioms Tidal.Soliton.Thin.identity
+#print axioms Tidal.Soliton.Good.energy
+#print axioms Tidal.Soliton.Good.orbit
+#print axioms Tidal.Soliton.Good.comparison
+#print axioms Tidal.Soliton.Good.asymptote
+#print axioms Tidal.Soliton.Parameters.next_height
+#print axioms Tidal.Soliton.Parameters.next_twist
+#print axioms Tidal.Soliton.Parameters.exchange
+#print axioms Tidal.Soliton.Reflection.backward
+#print axioms Tidal.Track.Inside.next
+#print axioms Tidal.Track.Timing.inside
+#print axioms Tidal.Track.One.bound
+#print axioms Tidal.Track.Aligned.step
+#print axioms Tidal.Track.Aligned.reflection
+#print axioms Tidal.Track.Start.aligned
+#print axioms Tidal.Track.Start.central
+#print axioms Tidal.Track.shift_center
+#print axioms Tidal.Track.initial_trace
+#print axioms Tidal.Track.Start.final_trace
+#print axioms Tidal.Track.Start.terminal_match
+#print axioms Tidal.Track.Start.retreat
+#print axioms Tidal.Strip.glue_regular_at
+#print axioms Tidal.Strip.Cut.time
+#print axioms Tidal.LocalWave.Model.join
+#print axioms Tidal.LocalWave.Continuation.prolong
+#print axioms Tidal.Track.Start.stages
+#print axioms Tidal.Track.Start.global
+#print axioms Tidal.Realize.Input.start
+#print axioms Tidal.Realize.Input.jet
+#print axioms Tidal.Strip.Accurate.exponential
+#print axioms Tidal.Realize.Input.small_error
+#print axioms Tidal.Realize.Input.solve
+#print axioms Tidal.Realize.Solved.bounds
+#print axioms Tidal.Singular.Weighted.blue
+#print axioms Tidal.LocalWave.Model.real_solution
+#print axioms Tidal.LocalWave.Wave.travel
+#print axioms Tidal.Realize.Solved.prescribed
+#print axioms Tidal.Realize.Solved.local_model
+#print axioms Tidal.Singular.scaled_derivative
+#print axioms Tidal.Singular.Terminal.gradients
+#print axioms Tidal.LocalWave.physical_limit
+#print axioms Tidal.Endpoint.actual
+#print axioms Tidal.Endpoint.exponents_eq
+#print axioms Tidal.Endpoint.diagonal_eq
+#print axioms Tidal.Endpoint.Settles.nonflat
+#print axioms Tidal.Realize.Solved.close
+#print axioms Tidal.Realize.Solved.result
+#print axioms Tidal.Realize.prescription
+#print axioms Tidal.Smooth.joint
+#print axioms Tidal.Smooth.Level.spatial
+#print axioms Tidal.Smooth.Series.smooth
+#print axioms Tidal.Smooth.Cylinder.analytic
+#print axioms Tidal.Smooth.Cylinder.connection
+#print axioms Tidal.Realize.smooth_prescription
+#print axioms Tidal.Takeoff.Contact.lower
+#print axioms Tidal.Takeoff.Active.passes
+#print axioms Tidal.Takeoff.Active.forward_value
+#print axioms Tidal.Takeoff.Ready.input
+#print axioms Tidal.Takeoff.Ready.apply
+#print axioms Tidal.Takeoff.tangent_smooth
+#print axioms Tidal.Takeoff.iter_row
+#print axioms Tidal.Takeoff.family_smooth
+#print axioms Tidal.Takeoff.Pair.step
+#print axioms Tidal.Takeoff.pairs
+#print axioms Tidal.Takeoff.face_ne
+#print axioms Tidal.Takeoff.normalized
+#print axioms Tidal.Takeoff.circle_eq
+#print axioms Tidal.Takeoff.Arc.jets
+#print axioms Tidal.Takeoff.Arc.slopes
+#print axioms Tidal.Takeoff.Slice.ready
+#print axioms Tidal.Takeoff.Slice.target
+#print axioms Tidal.Takeoff.Departure.select
+#print axioms Tidal.Landing.work
+#print axioms Tidal.Landing.OnLeg.upper
+#print axioms Tidal.Landing.cuts
+#print axioms Tidal.Landing.Cuts.suppression
+#print axioms Tidal.Landing.Series.return_energy
+#print axioms Tidal.Landing.Series.find
+#print axioms Tidal.Landing.Series.density
+#print axioms Tidal.Landing.Series.ratio
+#print axioms Tidal.Landing.Series.depth
+#print axioms Tidal.Landing.sample
+#print axioms Tidal.Landing.entrance
+#print axioms Tidal.Landing.Original.chain
+#print axioms Tidal.Landing.visits
+#print axioms Tidal.Landing.choose
+#print axioms Tidal.Landing.Chosen.uniform
+#print axioms Tidal.Landing.prescribe
+#print axioms Tidal.Landing.previous
+#print axioms Tidal.Landing.Series.energy
+#print axioms Tidal.Landing.Series.decay
+#print axioms Tidal.Landing.Chosen.tracking
+#print axioms Tidal.Collar.Piece.Match.full
+#print axioms Tidal.Collar.trace_valid
+#print axioms Tidal.Collar.base_valid
+#print axioms Tidal.Collar.model_jets
+#print axioms Tidal.Collar.Piece.join_valid
+#print axioms Tidal.Collar.Piece.core
+#print axioms Tidal.Collar.Piece.exterior
+#print axioms Tidal.Weighted.jet_mul
+#print axioms Tidal.Weighted.Control.mul
+#print axioms Tidal.Weighted.taylor
+#print axioms Tidal.Weighted.contact
+#print axioms Tidal.Collar.Sized.inv
+#print axioms Tidal.Collar.Apart.keep
+#print axioms Tidal.Collar.Close.div
+#print axioms Tidal.Collar.blend_close
+#print axioms Tidal.Collar.rescale
+#print axioms Tidal.Collar.Ordinary.primitive
+#print axioms Tidal.Collar.Compatible.change_F
+#print axioms Tidal.Collar.Compatible.change_M
+#print axioms Tidal.Collar.exp_change
+#print axioms Tidal.Collar.log_change
+#print axioms Tidal.Collar.Matching.rates
+#print axioms Tidal.Collar.Matching.cost
+#print axioms Tidal.Collar.Matching.patch
+#print axioms Tidal.Collar.unweight
+#print axioms Tidal.Collar.full_slice
+#print axioms Tidal.Collar.Region.data
+#print axioms Tidal.Collar.Region.apart
+#print axioms Tidal.Collar.Region.gap
+#print axioms Tidal.Collar.Region.jets
+#print axioms Tidal.Collar.Region.matching
+#print axioms Tidal.Collar.Region.join
+#print axioms Tidal.Collar.place
+#print axioms Tidal.Collar.per_width
+#print axioms Tidal.Collar.Grid.exterior
+#print axioms Tidal.Collar.Grid.loop
+#print axioms Tidal.Collar.Fitted.whole
+#print axioms Tidal.Collar.Fitted.model
+#print axioms Tidal.Tiling.Mesh.periodic
+#print axioms Tidal.Tiling.Mesh.collars
+#print axioms Tidal.Tiling.extra
+#print axioms Tidal.Tiling.Pattern.replace
+#print axioms Tidal.Tiling.construct
+#print axioms Tidal.Tiling.actual
+#print axioms Tidal.Tiling.prescribe
+#print axioms Tidal.Collar.integrate
+#print axioms Tidal.Collar.Piece.Valid.paired_deriv
+#print axioms Tidal.Collar.Piece.join_paired
+#print axioms Tidal.Collar.compensate
+#print axioms Tidal.Collar.Compatible.extra
+#print axioms Tidal.Collar.Compatible.combined
+#print axioms Tidal.Collar.Close.fast
+#print axioms Tidal.Tiling.floor_width
+#print axioms Tidal.Exposure.sweep
+#print axioms Tidal.Exposure.late
+#print axioms Tidal.Exposure.selected
+#print axioms Tidal.Exposure.trigger
+#print axioms Tidal.Exposure.Regular.light
+#print axioms Tidal.Exposure.Regular.envelope
+#print axioms Tidal.Exposure.duration
+#print axioms Tidal.Exposure.bounded
+#print axioms Tidal.Exposure.linear
+#print axioms Tidal.Exposure.Strip.controls_cost
+#print axioms Tidal.Exposure.Strip.integral
+#print axioms Tidal.Exposure.choose
+#print axioms Tidal.Barrier.weighted
+#print axioms Tidal.Barrier.chart
+#print axioms Tidal.Barrier.smooth_clock
+#print axioms Tidal.Barrier.dexponent
+#print axioms Tidal.Barrier.propagate
+#print axioms Tidal.Barrier.choose
+#print axioms Tidal.Barrier.improve
+#print axioms Tidal.Weighted.Control.exponential
+#print axioms Tidal.Weighted.Control.vanish
+#print axioms Tidal.Weighted.Control.transport
+#print axioms Tidal.Weighted.Control.resize
+#print axioms Tidal.Weighted.Control.release
+#print axioms Tidal.Amplify.Input.grad_le
+#print axioms Tidal.Amplify.Background.source
+#print axioms Tidal.Amplify.Background.estimate
+#print axioms Tidal.Amplify.total_pos
+#print axioms Tidal.Evolve.commute
+#print axioms Tidal.Evolve.Driven.jet_curve
+#print axioms Tidal.Evolve.Driven.bound
+#print axioms Tidal.Evolve.Driven.contact
+#print axioms Tidal.Evolve.compare
+#print axioms Tidal.Meridian.direction
+#print axioms Tidal.Meridian.change_at
+#print axioms Tidal.Meridian.law
+#print axioms Tidal.Meridian.d_arc
+#print axioms Tidal.Meridian.driven
+#print axioms Tidal.Meridian.light_bounds
+#print axioms Tidal.Meridian.wave
+#print axioms Tidal.Meridian.gradient
+#print axioms Tidal.Meridian.reference
+#print axioms Tidal.Moor.conserved
+#print axioms Tidal.Moor.diff
+#print axioms Tidal.Moor.radial
+#print axioms Tidal.Moor.energy_radial
+#print axioms Tidal.Moor.replacement
+#print axioms Tidal.Moor.Ready.exists_run
+#print axioms Tidal.Moor.back
+#print axioms Tidal.Moor.single
+#print axioms Tidal.Moor.return_strip
+#print axioms Tidal.Quadrature.slope_f
+#print axioms Tidal.Quadrature.slope_q
+#print axioms Tidal.Quadrature.extend
+#print axioms Tidal.Quadrature.World.inverse
+#print axioms Tidal.Quadrature.Solution.momentum
+#print axioms Tidal.Quadrature.Solution.valid
+#print axioms Tidal.Quadrature.Solution.loop
+#print axioms Tidal.Quadrature.Solution.rebuild
+#print axioms Tidal.Quadrature.Solution.through
+#print axioms Tidal.Recover.partial_time
+#print axioms Tidal.Recover.integrate
+#print axioms Tidal.Recover.low
+#print axioms Tidal.Recover.defect_time
+#print axioms Tidal.Recover.Low.propagate
+#print axioms Tidal.Recover.unweight
+#print axioms Tidal.Recover.Low.strip
+#print axioms Tidal.Recover.recovery
+#print axioms Tidal.Pilot.Form.angular_deriv
+#print axioms Tidal.Pilot.Form.momentum
+#print axioms Tidal.Pilot.Form.travel
+#print axioms Tidal.Pilot.Form.estimate
+#print axioms Tidal.Pilot.valid
+#print axioms Tidal.Impulse.Limit.min_wave
+#print axioms Tidal.Impulse.Limit.shift
+#print axioms Tidal.Impulse.axial
+#print axioms Tidal.Impulse.slip
+#print axioms Tidal.Impulse.Slip.gradients
+#print axioms Tidal.Impulse.Slip.gradient
+#print axioms Tidal.Impulse.Slip.force
+#print axioms Tidal.Impulse.compact
+#print axioms Tidal.Impulse.drift
+#print axioms Tidal.Pilot.Form.confined
+#print axioms Tidal.Pilot.System.flight
+#print axioms Tidal.Pilot.System.unique
+#print axioms Tidal.Pilot.divergence
+#print axioms Tidal.Pilot.System.jacobian
+#print axioms Tidal.Pilot.System.preserves
+#print axioms Tidal.Pilot.System.deck
+#print axioms Tidal.Pilot.translation
+#print axioms Tidal.Pilot.wrap_bound
+#print axioms Tidal.Pilot.Lift.loss
+#print axioms Tidal.Pilot.lift_limit
+#print axioms Tidal.Pilot.depart
+#print axioms Tidal.Pilot.losses
+#print axioms Tidal.Impulse.arrive
+#print axioms Tidal.Impulse.discarded
+#print axioms Tidal.Horizon.vanishes
+#print axioms Tidal.Horizon.Shrinks.inward
+#print axioms Tidal.Horizon.agreement
+#print axioms Tidal.Horizon.compare
+#print axioms Tidal.Reduced.sol
+#print axioms Tidal.Reduced.domain
+#print axioms Tidal.Reduced.inside
+#print axioms Tidal.Reduced.Pulled.unique
+#print axioms Tidal.Reduced.radial
+#print axioms Tidal.Reduced.Radial.through
+#print axioms Tidal.Reduced.Radial.light
+#print axioms Tidal.Horizon.remaining
+#print axioms Tidal.Horizon.residual
+#print axioms Tidal.Reduced.Radial.travel
+#print axioms Tidal.Reduced.Radial.doubled
+#print axioms Tidal.Reduced.backward
+#print axioms Tidal.Reduced.Radial.support
+#print axioms Tidal.Reduced.forward
+#print axioms Tidal.Reduced.causal
+#print axioms Tidal.Reduced.drive_eq
+#print axioms Tidal.Reduced.escort
+#print axioms Tidal.Reduced.comparison
+#print axioms Tidal.Mosaic.Room.local_eq
+#print axioms Tidal.Mosaic.exists_solution
+#print axioms Tidal.Regularity.lift_iff
+#print axioms Tidal.Regularity.continuous
+#print axioms Tidal.Mosaic.Assembly.close
+#print axioms Tidal.Mosaic.transport
+#print axioms Tidal.Mosaic.Assembly.fixed
+#print axioms Tidal.Mosaic.Assembly.observer
+#print axioms Tidal.Mosaic.Assembly.covered
+#print axioms Tidal.Tiling.Pattern.chart
+#print axioms Tidal.Tiling.Replacement.protect
+#print axioms Tidal.Regularity.respond
+#print axioms Tidal.Regularity.partial_bound
+#print axioms Tidal.Regularity.Approaches.observable
+#print axioms Tidal.Regularity.tolerance_curve
+#print axioms Tidal.Regularity.orbit_local
+#print axioms Tidal.Regularity.orbit_compact
+#print axioms Tidal.Reduced.smooth_path
+#print axioms Tidal.Reduced.path_eq
+#print axioms Tidal.Reduced.compact_flow
+#print axioms Tidal.Mosaic.select
+#print axioms Tidal.Mosaic.many
+#print axioms Tidal.Mosaic.Selected.closed
+#print axioms Tidal.Mosaic.Batch.shelter
+#print axioms Tidal.Mosaic.Batch.radial_tail
+#print axioms Tidal.Mosaic.Batch.lost
+#print axioms Tidal.Mosaic.Batch.deleted
+#print axioms Tidal.Mosaic.Batch.lands_at
+#print axioms Tidal.Mosaic.Batch.keeps
+#print axioms Tidal.Island.tracks
+#print axioms Tidal.Island.Zone.comparison
+#print axioms Tidal.Horizon.destination
+#print axioms Tidal.Island.Zone.sample_eq
+#print axioms Tidal.Island.refuge
+#print axioms Tidal.Island.Ends.kasner
+#print axioms Tidal.Island.destination
+#print axioms Tidal.Island.length_rate
+#print axioms Tidal.Island.falling
+#print axioms Tidal.Mosaic.Batch.endings
+#print axioms Tidal.Mosaic.Batch.passenger
+#print axioms Tidal.Prescription.lusin
+#print axioms Tidal.Prescription.almost
+#print axioms Tidal.Prescription.margin
+#print axioms Tidal.Prescription.arrange
+#print axioms Tidal.Prescription.design
+#print axioms Tidal.Voyage.momentum
+#print axioms Tidal.Voyage.destination
+#print axioms Tidal.Voyage.lift
+#print axioms Tidal.Voyage.density
+#print axioms Tidal.Prescription.arcs
+#print axioms Tidal.Prescription.normal_budget
+#print axioms Tidal.Prescription.flight_budget
+#print axioms Tidal.Prescription.trial
+#print axioms Tidal.Prescription.rare
+#print axioms Tidal.Prescription.realized
+#print axioms Tidal.Prescription.passengers
+#print axioms Tidal.Prescription.diagonal_sequence
+#print axioms Tidal.Prescription.typical
+#print axioms Tidal.Prescription.Moving.stops
+#print axioms Tidal.Prescription.Moving.constant
+#print axioms Tidal.Regularity.family
+#print axioms Tidal.Regularity.joint_derivatives
+#print axioms Tidal.Regularity.parameter
+#print axioms Tidal.Prescription.smooth
+#print axioms Tidal.Prescription.identify
+#print axioms Tidal.Prescription.dense
+#print axioms Tidal.Prescription.approximate
+#print axioms Tidal.Prescription.tag_profile
+#print axioms Tidal.Prescription.ending
+#print axioms Tidal.Prescription.relabel
+#print axioms Tidal.Prescription.Moving.shift
+#print axioms Tidal.Prescription.Assigned.shift
+#print axioms Tidal.Regularity.combined
+#print axioms Tidal.Regularity.Approaches.extend
+#print axioms Tidal.Regularity.Approaches.read
+#print axioms Tidal.Regularity.SmoothLimit.near
+#print axioms Tidal.Regularity.preserve
+#print axioms Tidal.Marked.evolves
+#print axioms Tidal.Marked.data
+#print axioms Tidal.Marked.derivative
+#print axioms Tidal.Marked.shift_rate
+#print axioms Tidal.Marked.positive
+#print axioms Tidal.Marked.nonnegative
+#print axioms Tidal.Marked.minimum
+#print axioms Tidal.Marked.identities
+#print axioms Tidal.Marked.measured
+#print axioms Tidal.Marked.geometry
+#print axioms Tidal.Marked.Converges.joint
+#print axioms Tidal.Marked.Converges.strict
+#print axioms Tidal.Marked.Converges.uniform
+#print axioms Tidal.Marked.volume_limit
+#print axioms Tidal.Marked.Converges.fraction
+#print axioms Tidal.Prescription.Approximation.physical
+#print axioms Tidal.Prescription.Regular.position
+#print axioms Tidal.Prescription.typical_data
+#print axioms Tidal.Prescription.limits
+#print axioms Tidal.Prescription.Tracks.limit
+#print axioms Tidal.Prescription.Guided.constant
+#print axioms Tidal.Prescription.stop
+#print axioms Tidal.Prescription.original
+#print axioms Tidal.LongWave.band
+#print axioms Tidal.LongWave.bound
+#print axioms Tidal.LongWave.safe
+#print axioms Tidal.LongWave.recurrence
+#print axioms Tidal.LongWave.select
+#print axioms Tidal.LongWave.crossing
+#print axioms Tidal.LongWave.far
+#print axioms Tidal.LongWave.draw
+#print axioms Tidal.LongWave.approach
+#print axioms Tidal.LongWave.force
+#print axioms Tidal.LongWave.Entry.initial
+#print axioms Tidal.LongWave.Entry.slow
+#print axioms Tidal.LongWave.Entry.speed
+#print axioms Tidal.LongWave.budget
+#print axioms Tidal.LongWave.sequence
+#print axioms Tidal.LongWave.wide
+#print axioms Tidal.Homogeneous.uniform
+#print axioms Tidal.Homogeneous.Uniform.invariant
+#print axioms Tidal.Homogeneous.Uniform.branch
+#print axioms Tidal.Homogeneous.Branch.p_eq
+#print axioms Tidal.Homogeneous.Branch.H_eq
+#print axioms Tidal.Homogeneous.Branch.roots
+#print axioms Tidal.Homogeneous.Roots.between
+#print axioms Tidal.Homogeneous.Branch.observation
+#print axioms Tidal.Homogeneous.Branch.spectrum
+#print axioms Tidal.Homogeneous.shape
+#print axioms Tidal.Homogeneous.Branch.kasner
+#print axioms Tidal.Homogeneous.Branch.light
+#print axioms Tidal.Homogeneous.start
+#print axioms Tidal.Homogeneous.example_of_ratio
+#print axioms Tidal.Homogeneous.Branch.transport
+#print axioms Tidal.Homogeneous.Branch.destination
+#print axioms Tidal.Homogeneous.Branch.lift
+#print axioms Tidal.Homogeneous.Branch.labels
+#print axioms Tidal.Insertion.law
+#print axioms Tidal.Insertion.metric_act
+#print axioms Tidal.Insertion.cost
+#print axioms Tidal.Insertion.repeat_piece
+#print axioms Tidal.Insertion.develop
+#print axioms Tidal.Insertion.integral
+#print axioms Tidal.Insertion.explicit
+#print axioms Tidal.Insertion.Varies.slice
+#print axioms Tidal.Insertion.vary
+#print axioms Tidal.Insertion.valid
+#print axioms Tidal.Insertion.interior
+#print axioms Tidal.Insertion.rim
+#print axioms Tidal.Insertion.unchanged
+#print axioms Tidal.Insertion.approach
+#print axioms Tidal.Insertion.place
+#print axioms Tidal.Insertion.choose
+#print axioms Tidal.Insertion.later
+#print axioms Tidal.Insertion.Chosen.single
+#print axioms Tidal.Insertion.Chosen.many
+#print axioms Tidal.Insertion.Copy.shelter
+#print axioms Tidal.Insertion.Copy.normal
+#print axioms Tidal.Insertion.Copy.carries
+#print axioms Tidal.Insertion.Copy.momentum_bound
+#print axioms Tidal.Insertion.Copy.stays
+#print axioms Tidal.Insertion.Copy.bound
+#print axioms Tidal.Insertion.Copy.arcs
+#print axioms Tidal.Insertion.Copy.normals
+#print axioms Tidal.Insertion.Copy.route
+#print axioms Tidal.Insertion.near
+#print axioms Tidal.Insertion.flight_budget
+#print axioms Tidal.Insertion.trial
+#print axioms Tidal.Insertion.sequence
+#print axioms Tidal.Insertion.split
+#print axioms Tidal.Insertion.Split.arcs
+#print axioms Tidal.Insertion.covered
+#print axioms Tidal.Insertion.start
+#print axioms Tidal.Insertion.prescribe
+#print axioms Tidal.HorizonGap.twin
+#print axioms Tidal.HorizonGap.d_defect
+#print axioms Tidal.HorizonGap.strict_heat
+#print axioms Tidal.HorizonGap.strict_defect
+#print axioms Tidal.HorizonGap.Twin.d_error
+#print axioms Tidal.HorizonGap.Twin.ordered
+#print axioms Tidal.HorizonGap.Twin.faster
+#print axioms Tidal.HorizonGap.Twin.longer
+#print axioms Tidal.HorizonGap.torque
+#print axioms Tidal.HorizonGap.cost
+#print axioms Tidal.HorizonGap.Twin.control
+#print axioms Tidal.HorizonGap.finite
+#print axioms Tidal.HorizonGap.positive_gap
+#print axioms Tidal.HorizonGap.early
+#print axioms Tidal.HorizonGap.accumulate
+#print axioms Tidal.HorizonGap.comparison
+#print axioms Tidal.Ribbon.action
+#print axioms Tidal.Ribbon.fan_det
+#print axioms Tidal.Ribbon.no_overlap
+#print axioms Tidal.Ribbon.spread
+#print axioms Tidal.Ribbon.fixed
+#print axioms Tidal.Ribbon.power
+#print axioms Tidal.Ribbon.exceptional
+#print axioms Tidal.Ribbon.entrance
+#print axioms Tidal.Ribbon.horizon
+#print axioms Tidal.LongCurve.parameters
+#print axioms Tidal.LongCurve.direction
+#print axioms Tidal.LongCurve.finite
+#print axioms Tidal.LongCurve.typical_size
+#print axioms Tidal.LongCurve.density
+#print axioms Tidal.LongCurve.along
+#print axioms Tidal.LongCurve.select
+#print axioms Tidal.LongCurve.nearby
+#print axioms Tidal.LongCurve.slope
+#print axioms Tidal.LongCurve.Family.regular
+#print axioms Tidal.LongCurve.Family.variation
+#print axioms Tidal.LongCurve.Family.approaches
+#print axioms Tidal.LongCurve.Family.safe
+#print axioms Tidal.LongCurve.Family.protects
+#print axioms Tidal.LongCurve.curve
+#print axioms Tidal.Geometry.Model.spatial
+#print axioms Tidal.Geometry.Model.orthonormal
+#print axioms Tidal.Geometry.Model.smooth_metric
+#print axioms Tidal.Geometry.Model.periodic_metric
+#print axioms Tidal.Geometry.Model.twist_eq
+#print axioms Tidal.Geometry.Model.bracket_eq
+#print axioms Tidal.Geometry.Model.connection_eq
+#print axioms Tidal.Geometry.Model.riemann_eq
+#print axioms Tidal.Geometry.Model.vacuum
+#print axioms Tidal.Geometry.Model.balance
+#print axioms Tidal.Geometry.Model.expansion_clock
+#print axioms Tidal.Geometry.Model.L
+#print axioms Tidal.Geometry.Model.shape_eq
+#print axioms Tidal.Geometry.Model.sum_eq
+#print axioms Tidal.Geometry.Model.positive_expansion
+#print axioms Tidal.Geometry.Model.pi_eq
+#print axioms Tidal.Geometry.Model.tidal_eq
+#print axioms Tidal.Geometry.Model.index_eq
+#print axioms Tidal.Geometry.Model.scalar_curvature
+#print axioms Tidal.Geometry.Model.curvature_fraction
+#print axioms Tidal.Geometry.Model.hamiltonian
+#print axioms Tidal.Geometry.Model.fraction
+#print axioms Tidal.Geometry.Model.momentum
+#print axioms Tidal.Geometry.Model.gauss
+#print axioms Tidal.Geometry.Model.codazzi
+#print axioms Tidal.Geometry.Model.smooth_scalar
+#print axioms Tidal.Replica.Represents.copy
+#print axioms Tidal.Replica.Copy.length
+#print axioms Tidal.Replica.Copy.lapse
+#print axioms Tidal.Replica.Copy.width
+#print axioms Tidal.Replica.Copy.rates
+#print axioms Tidal.Replica.Copy.angular
+#print axioms Tidal.Replica.Copy.physical
+#print axioms Tidal.Replica.Copy.tidal
+#print axioms Tidal.Replica.Copy.scalar
+#print axioms Tidal.Replica.Reference.rank
+#print axioms Tidal.Replica.Represents.rank
+#print axioms Tidal.Replica.split_rank
+#print axioms Tidal.Replica.Represents.tail
+#print axioms Tidal.Surge.contrast_rate
+#print axioms Tidal.Surge.thin
+#print axioms Tidal.Surge.twist_ratio
+#print axioms Tidal.Surge.density_kept
+#print axioms Tidal.Surge.recurrent
+#print axioms Tidal.Surge.frequent
+#print axioms Tidal.Surge.follows
+#print axioms Tidal.Surge.golden
+#print axioms Tidal.Surge.strong
+#print axioms Tidal.Surge.twice
+#print axioms Tidal.Surge.gap
+#print axioms Tidal.Surge.alternative
+#print axioms Tidal.Surge.energy_change
+#print axioms Tidal.Surge.speed_change
+#print axioms Tidal.Surge.tall
+#print axioms Tidal.Surge.loss
+#print axioms Tidal.Surge.wall_ratio
+#print axioms Tidal.Surge.sweep
+#print axioms Tidal.Surge.unique
+#print axioms Tidal.Surge.windows
+#print axioms Tidal.Surge.reserve_sq
+#print axioms Tidal.Surge.inflation
+#print axioms Tidal.Surge.depletion
+#print axioms Tidal.Surge.finite_causal
+#print axioms Tidal.Surge.lifetime
+#print axioms Tidal.Surge.excess_pos
+#print axioms Tidal.Surge.dominance
+#print axioms Tidal.Surge.tensors
+#print axioms Tidal.Surge.strength
+#print axioms Tidal.Surge.peak_scalar
+#print axioms Tidal.Surge.peak_powers
+#print axioms Tidal.Surge.peak_negative
+#print axioms Tidal.Surge.peak_balance
+#print axioms Tidal.Geometry.Model.transform
+#print axioms Tidal.Geometry.Model.observer
+#print axioms Tidal.Geometry.Model.difference
+#print axioms Tidal.Geometry.Model.imaginary
+#print axioms Tidal.Replica.Copy.magnetic
+#print axioms Tidal.Replica.Copy.peak_ratio
+#print axioms Tidal.Passage.uniformly
+#print axioms Tidal.Passage.Peak.location
+#print axioms Tidal.Passage.Peak.unique
+#print axioms Tidal.Passage.Peak.strict
+#print axioms Tidal.Passage.axial_rate
+#print axioms Tidal.Passage.reading
+#print axioms Tidal.Passage.Site.even_error
+#print axioms Tidal.Passage.Site.odd_error
+#print axioms Tidal.Passage.Site.fraction
+#print axioms Tidal.Passage.Peak.normal
+#print axioms Tidal.Passage.Peak.measurable
+#print axioms Tidal.Passage.Peak.invariant
+#print axioms Tidal.Passage.Site.accuracy
+#print axioms Tidal.Passage.Site.along
+#print axioms Tidal.Passage.ideal
+#print axioms Tidal.Passage.Band.normal
+#print axioms Tidal.Passage.Band.moving
+#print axioms Tidal.Passage.causal_limit
+#print axioms Tidal.Replica.Copy.curve
+#print axioms Tidal.Replica.Copy.axial
+#print axioms Tidal.Replica.Copy.peak_curved
+#print axioms Tidal.Replica.Copy.quotient
+#print axioms Tidal.Replica.Copy.intrinsic
+#print axioms Tidal.Replica.Copy.angular_speed
+#print axioms Tidal.Replica.Path.integrated
+#print axioms Tidal.Passage.optimum
+#print axioms Tidal.Passage.invariant_limit
+#print axioms Tidal.Passage.recurrent
+#print axioms Tidal.Passage.remaining
+#print axioms Tidal.Passage.summit
+#print axioms Tidal.Passage.all_peaks
+#print axioms Tidal.Replica.Represents.normal
+#print axioms Tidal.Replica.Cylinder.normal
+#print axioms Tidal.Replica.Normal.every
+#print axioms Tidal.Replica.Normal.lifetime
+#print axioms Tidal.Replica.Normal.record
+#print axioms Tidal.Replica.Normal.strength
+#print axioms Tidal.Replica.Normal.blowup
+#print axioms Tidal.Replica.Normal.gap
+#print axioms Tidal.Replica.Normal.calibration
+#print axioms Tidal.Panorama.distance
+#print axioms Tidal.Panorama.duration
+#print axioms Tidal.Panorama.room
+#print axioms Tidal.Panorama.available
+#print axioms Tidal.Panorama.balance
+#print axioms Tidal.Panorama.invariant
+#print axioms Tidal.Panorama.measured
+#print axioms Tidal.Panorama.calibration
+#print axioms Tidal.Panorama.uniqueness
+#print axioms Tidal.Panorama.Estimate.relative
+#print axioms Tidal.Panorama.Estimate.integrated
+#print axioms Tidal.Panorama.root_change
+#print axioms Tidal.Panorama.Estimate.axis
+#print axioms Tidal.Panorama.start
+#print axioms Tidal.Panorama.uniform
+#print axioms Tidal.Panorama.throughout
+#print axioms Tidal.Panorama.spin_bound
+#print axioms Tidal.Panorama.maximum
+#print axioms Tidal.Panorama.windows
+#print axioms Tidal.Replica.Vertical.fixed
+#print axioms Tidal.Replica.Vertical.homothety
+#print axioms Tidal.Replica.Reference.jacobian
+#print axioms Tidal.Replica.Reference.recover
+#print axioms Tidal.Replica.Reference.locate
+#print axioms Tidal.Replica.Reference.smooth_position
+#print axioms Tidal.Replica.Reference.smooth_coordinates
+#print axioms Tidal.Replica.Reference.metric
+#print axioms Tidal.Replica.Copy.bounds
+#print axioms Tidal.Replica.Copy.at_peak
+#print axioms Tidal.Replica.periods
+#print axioms Tidal.Replica.Cylinder.boxes
+#print axioms Tidal.Replica.Inside.derivatives
+#print axioms Tidal.Replica.Cylinder.profile
+#print axioms Tidal.Replica.Cylinder.ends
+#print axioms Tidal.Passage.Site.oriented_rate
+#print axioms Tidal.Passage.Band.encounter
+#print axioms Tidal.Replica.Copy.infer
+#print axioms Tidal.Replica.Normal.infer
+#print axioms Tidal.Replica.Path.instrument
+#print axioms Tidal.Replica.Path.impulse
+#print axioms Tidal.Replica.Path.observed
+#print axioms Tidal.Circuit.positive
+#print axioms Tidal.Circuit.slit
+#print axioms Tidal.Circuit.regular
+#print axioms Tidal.Circuit.continuous_angle
+#print axioms Tidal.Circuit.winding
+#print axioms Tidal.Circuit.radial
+#print axioms Tidal.Circuit.pole
+#print axioms Tidal.Circuit.ray
+#print axioms Tidal.Circuit.traverse
+#print axioms Tidal.Replica.Copy.tetrad_nonzero
+#print axioms Tidal.Replica.Represents.circuit
+#print axioms Tidal.Replica.crossing
+#print axioms Tidal.Prism.locate
+#print axioms Tidal.Prism.read_rate
+#print axioms Tidal.Prism.read_scaled
+#print axioms Tidal.Prism.read_wave
+#print axioms Tidal.Prism.rate_image
+#print axioms Tidal.Prism.wave_image
+#print axioms Tidal.Prism.smooth
+#print axioms Tidal.Expansion.compareEigenvalues
+#print axioms Tidal.Prism.fit
+#print axioms Tidal.Prism.comparison
+#print axioms Tidal.Prism.throughout
+#print axioms Tidal.Prism.windows
+#print axioms Tidal.Prism.invariants
+#print axioms Tidal.Prism.limits
+#print axioms Tidal.Prism.index_value
+#print axioms Tidal.Prism.zero_model
+#print axioms Tidal.Prism.stability
+#print axioms Tidal.Prism.magnetic_bound
+#print axioms Tidal.Prism.readings
+#print axioms Tidal.Replica.Copy.matrices
+#print axioms Tidal.Replica.Copy.prism
+#print axioms Tidal.Replica.sweep
+#print axioms Tidal.Replica.departure
+#print axioms Tidal.Replica.ends
+#print axioms Tidal.Replica.Path.predicted
+#print axioms Tidal.Replica.Path.from_event
+#print axioms Tidal.Replica.Path.electric
+#print axioms Tidal.Replica.Normal.electric
+#print axioms Tidal.Polarity.iteration
+#print axioms Tidal.Polarity.preserves
+#print axioms Tidal.Polarity.pull
+#print axioms Tidal.Polarity.positive
+#print axioms Tidal.Polarity.full
+#print axioms Tidal.Polarity.ergodic
+#print axioms Tidal.full_section
+#print axioms Tidal.ergodic_prod_gauss
+#print axioms Tidal.Polarity.smooth
+#print axioms Tidal.Polarity.lift
+#print axioms Tidal.Polarity.small
+#print axioms Tidal.Polarity.Regular.diff
+#print axioms Tidal.Polarity.Typical.transfer
+#print axioms Tidal.Polarity.resolved
+#print axioms Tidal.Polarity.mass
+#print axioms Tidal.Polarity.frequency
+#print axioms Tidal.Polarity.increment
+#print axioms Tidal.Polarity.contribution
+#print axioms Tidal.Polarity.by_era
+#print axioms Tidal.Polarity.threshold
+#print axioms Tidal.Polarity.around
+#print axioms Tidal.Polarity.clock
+#print axioms Tidal.Polarity.ideal_clock
+#print axioms Tidal.Polarity.eventually_subset
+#print axioms Tidal.Polarity.faithful
+#print axioms Tidal.Polarity.Law.read
+#print axioms Tidal.Polarity.Law.interval
+#print axioms Tidal.Polarity.Law.full
+#print axioms Tidal.Polarity.Law.era
+#print axioms Tidal.Polarity.standard
+#print axioms Tidal.Polarity.Gauge.law
+#print axioms Tidal.Polarity.area
+#print axioms Tidal.Polarity.proper
+#print axioms Tidal.Polarity.Clocked.limit
+#print axioms Tidal.Latitude.symmetry
+#print axioms Tidal.Latitude.increasing
+#print axioms Tidal.Latitude.recover_shape
+#print axioms Tidal.Latitude.read_recover
+#print axioms Tidal.Latitude.read_window
+#print axioms Tidal.Latitude.step
+#print axioms Tidal.Latitude.Accurate.iterate
+#print axioms Tidal.Latitude.model_accuracy
+#print axioms Tidal.Latitude.axis_reading
+#print axioms Tidal.Latitude.nondegenerate
+#print axioms Tidal.Latitude.polar_fast
+#print axioms Tidal.Latitude.precise
+#print axioms Tidal.Latitude.Precise.resolution
+#print axioms Tidal.Latitude.upward
+#print axioms Tidal.Latitude.recorded
+#print axioms Tidal.Latitude.measured
+#print axioms Tidal.Latitude.spike
+#print axioms Tidal.Latitude.Lists.enumeration
+#print axioms Tidal.Latitude.Lists.frequency
+#print axioms Tidal.Latitude.clocks
+#print axioms Tidal.Spike.shift_identity
+#print axioms Tidal.Spike.exact_test
+#print axioms Tidal.Spike.repeated
+#print axioms Tidal.Spike.starts
+#print axioms Tidal.Spike.bin
+#print axioms Tidal.Spike.transport
+#print axioms Tidal.Spike.length_rate
+#print axioms Tidal.Spike.by_prefix
+#print axioms Tidal.Spike.distribution
+#print axioms Tidal.Spike.heinzle_uggla
+#print axioms Tidal.Spike.era_rate
+#print axioms Tidal.Aperture.traces
+#print axioms Tidal.Aperture.regular
+#print axioms Tidal.Aperture.approximation
+#print axioms Tidal.Aperture.trace_limit
+#print axioms Tidal.Aperture.pair_angle
+#print axioms Tidal.Aperture.profile
+#print axioms Tidal.Aperture.at_pole
+#print axioms Tidal.Aperture.away
+#print axioms Tidal.Aperture.length_eq
+#print axioms Tidal.Aperture.circumference
+#print axioms Tidal.Aperture.ratio_limit
+#print axioms Tidal.Aperture.length_scale
+#print axioms Tidal.Aperture.arc_limit
+#print axioms Tidal.Aperture.separation
+#print axioms Tidal.Aperture.span_bounds
+#print axioms Tidal.Aperture.many
+#print axioms Tidal.Aperture.horizon
+#print axioms Tidal.Summits.powers
+#print axioms Tidal.Summits.even_mag
+#print axioms Tidal.Summits.odd_mix
+#print axioms Tidal.Summits.lip
+#print axioms Tidal.Summits.recovery
+#print axioms Tidal.Latitude.exponential
+#print axioms Tidal.Summits.precise
+#print axioms Tidal.Summits.accurate
+#print axioms Tidal.Summits.reads
+#print axioms Tidal.Summits.thresholds
+#print axioms Tidal.Summits.decisions
+#print axioms Tidal.Summits.list
+#print axioms Tidal.Summits.rate
+#print axioms Tidal.Summits.reserves
+#print axioms Tidal.Summits.normal_gauge
+#print axioms Tidal.Summits.parametric
+#print axioms Tidal.Summits.clocks
+#print axioms Tidal.Summits.derivative
+#print axioms Tidal.Summits.bracket
+#print axioms Tidal.Summits.density
+#print axioms Tidal.Summits.bracket_log
+#print axioms Tidal.Summits.correction
+#print axioms Tidal.Summits.elapsed
+#print axioms Tidal.Summits.ratio_limit
+#print axioms Tidal.Summits.normal_limit
+#print axioms Tidal.Summits.flight_limit
+#print axioms Tidal.Summits.transfer
+#print axioms Tidal.Transits.form
+#print axioms Tidal.Transits.expose
+#print axioms Tidal.Transits.compare
+#print axioms Tidal.Transits.relative
+#print axioms Tidal.Transits.stable
+#print axioms Tidal.Transits.integrated
+#print axioms Tidal.Transits.Path.terminal
+#print axioms Tidal.Transits.Path.integrated
+#print axioms Tidal.Transits.spans
+#print axioms Tidal.Transits.Span.connect
+#print axioms Tidal.Transits.Span.unique
+#print axioms Tidal.Transits.Span.exists_event
+#print axioms Tidal.Transits.Span.earlier
+#print axioms Tidal.Transits.Span.crossing_zero
+#print axioms Tidal.Transits.Span.before
+#print axioms Tidal.Transits.peaks
+#print axioms Tidal.Transits.precise
+#print axioms Tidal.Transits.summits_stream
+#print axioms Tidal.Transits.event_precision
+#print axioms Tidal.Transits.passages_stream
+#print axioms Tidal.Transits.true_time
+#print axioms Tidal.Transits.Stream.lists
+#print axioms Tidal.Transits.Stream.area
+#print axioms Tidal.Transits.Stream.normal
+#print axioms Tidal.Transits.Stream.flight
+#print axioms Tidal.Transits.d_offset
+#print axioms Tidal.Transits.Travel.optical
+#print axioms Tidal.Transits.Travel.shifts
+#print axioms Tidal.Transits.Travel.monotone
+#print axioms Tidal.Transits.Travel.zero
+#print axioms Tidal.Transits.relative_bound
+#print axioms Tidal.Transits.control
+#print axioms Tidal.Transits.calibrate
+#print axioms Tidal.Transits.uniform
+#print axioms Tidal.Images.spread
+#print axioms Tidal.Images.local_error
+#print axioms Tidal.Images.adjacent
+#print axioms Tidal.Images.records
+#print axioms Tidal.Images.partition
+#print axioms Tidal.Images.Histogram.average
+#print axioms Tidal.Images.Tracks.test
+#print axioms Tidal.Images.Tracks.law
+#print axioms Tidal.Images.radial
+#print axioms Tidal.Images.phase
+#print axioms Tidal.Images.endpoints
+#print axioms Tidal.Images.windows
+#print axioms Tidal.Images.integrated
+#print axioms Tidal.Images.follows
+#print axioms Tidal.Images.uniformly
+#print axioms Tidal.Images.law
+#print axioms Tidal.Images.event_law
+#print axioms Tidal.Transits.first_half
+#print axioms Tidal.Transits.second_half
+#print axioms Tidal.Transits.Span.sandwich
+#print axioms Tidal.Transits.divide
+#print axioms Tidal.Transits.wing
+#print axioms Tidal.Transits.Admissible.ready
+#print axioms Tidal.Transits.Admissible.precise
+#print axioms Tidal.Transits.blocks
+#print axioms Tidal.Transits.selected
+#print axioms Tidal.Transits.Stream.retained
+#print axioms Tidal.Transits.Stream.series
+#print axioms Tidal.Transits.optional
+#print axioms Tidal.Transits.optional_blocks
+#print axioms Tidal.Transits.rest
+#print axioms Tidal.Transits.entire
+#print axioms Tidal.Ranging.uniform
+#print axioms Tidal.Ranging.scalar
+#print axioms Tidal.Ranging.least
+#print axioms Tidal.Ranging.greatest
+#print axioms Tidal.Ranging.leading
+#print axioms Tidal.Ranging.conditioning
+#print axioms Tidal.Ranging.sharp
+#print axioms Tidal.Ranging.weight_eq
+#print axioms Tidal.Ranging.root_bound
+#print axioms Tidal.Ranging.Point.reserve
+#print axioms Tidal.Ranging.Point.locate
+#print axioms Tidal.Ranging.Point.noiseless
+#print axioms Tidal.Ranging.Point.noisy
+#print axioms Tidal.Ranging.Point.polynomial
+#print axioms Tidal.Ranging.Point.raw
+#print axioms Tidal.Ranging.Point.exact_side
+#print axioms Tidal.Ranging.Point.report
+#print axioms Tidal.Ranging.sites
+#print axioms Tidal.Ranging.simultaneous
+#print axioms Tidal.Ranging.clocks
+#print axioms Tidal.Ranging.Reading.compare
+#print axioms Tidal.Ranging.along
+#print axioms Tidal.Letter.Logbook.weighted_error
+#print axioms Tidal.Letter.Actual.weighted_reading
+#print axioms Tidal.Slices.step
+#print axioms Tidal.Slices.phase_eq
+#print axioms Tidal.Slices.domain_at
+#print axioms Tidal.Slices.common
+#print axioms Tidal.Slices.common_ae
+#print axioms Tidal.Slices.universal
+#print axioms Tidal.Slices.crossing
+#print axioms Tidal.Slices.fixed
+#print axioms Tidal.Slices.radial
+#print axioms Tidal.BandFlux.recover
+#print axioms Tidal.BandFlux.inverse
+#print axioms Tidal.BandFlux.volume_jet
+#print axioms Tidal.BandFlux.area
+#print axioms Tidal.BandFlux.flux
+#print axioms Tidal.BandFlux.measurable_layer
+#print axioms Tidal.BandFlux.finite
+#print axioms Tidal.BandFlux.exhaust
+#print axioms Tidal.BandFlux.exact_count
+#print axioms Tidal.BandFlux.measurable_count
+#print axioms Tidal.BandFlux.countflux
+#print axioms Tidal.BandFlux.avoid
+#print axioms Tidal.BandFlux.moving
+#print axioms Tidal.BandFlux.excluded
+#print axioms Tidal.BandFlux.narrow
+#print axioms Tidal.BandFlux.contrast_bound
+#print axioms Tidal.BandFlux.summable_contrast
+#print axioms Tidal.BandFlux.deep
+#print axioms Tidal.WordEnergy.Line.bounds
+#print axioms Tidal.WordEnergy.evaluate
+#print axioms Tidal.WordEnergy.interval
+#print axioms Tidal.WordEnergy.split
+#print axioms Tidal.WordEnergy.flatten
+#print axioms Tidal.WordEnergy.target
+#print axioms Tidal.WordEnergy.complete
+#print axioms Tidal.WordEnergy.separate
+#print axioms Tidal.WordEnergy.convergence
+#print axioms Tidal.WordEnergy.translate
+#print axioms Tidal.WordEnergy.bit
+#print axioms Tidal.WordEnergy.words
+#print axioms Tidal.WordEnergy.one_bit
+#print axioms Tidal.PhaseRate.decay
+#print axioms Tidal.PhaseRate.evaluate
+#print axioms Tidal.PhaseRate.weights
+#print axioms Tidal.PhaseRate.accuracy
+#print axioms Tidal.PhaseRate.gain_cost
+#print axioms Tidal.PhaseRate.whole
+#print axioms Tidal.PhaseRate.era
+#print axioms Tidal.PhaseRate.bit
+#print axioms Tidal.Waiting.excluded
+#print axioms Tidal.Waiting.bound
+#print axioms Tidal.Waiting.moving
+#print axioms Tidal.Waiting.date
+#print axioms Tidal.Waiting.slow
+#print axioms Tidal.Waiting.order
+#print axioms Tidal.Waiting.radial
+#print axioms Tidal.ArealCost.dshear
+#print axioms Tidal.ArealCost.dP
+#print axioms Tidal.ArealCost.dlog_n
+#print axioms Tidal.ArealCost.dlog_D
+#print axioms Tidal.ArealCost.Bound.amplitude
+#print axioms Tidal.ArealCost.derivative
+#print axioms Tidal.ArealCost.Bound.rate_bound
+#print axioms Tidal.ArealCost.integral
+#print axioms Tidal.ArealCost.area
+#print axioms Tidal.Chronicles.origin
+#print axioms Tidal.Chronicles.journey
+#print axioms Tidal.Chronicles.restart
+#print axioms Tidal.Chronicles.Device.incidence
+#print axioms Tidal.Chronicles.Origin.stream
+#print axioms Tidal.Chronicles.causal
+#print axioms Tidal.Chronicles.normal
+#print axioms Tidal.Chronicles.flight
+#print axioms Tidal.Chronicles.launched
+#print axioms Tidal.Chronicles.unique
+#print axioms Tidal.Chronicles.ordered
+#print axioms Tidal.Chronicles.retained
+#print axioms Tidal.Chronicles.Origin.ensuing
+#print axioms Tidal.Chronicles.Origin.delay
+#print axioms Tidal.Chronicles.any_time
+#print axioms Tidal.Chronicles.census
+#print axioms Tidal.Chronicles.weighted
+#print axioms Tidal.Chronicles.attached
+#print axioms Tidal.Chronicles.brackets
+#print axioms Tidal.Chronicles.response
+#print axioms Tidal.Chronicles.histogram
+#print axioms Tidal.Chronicles.uphill
+#print axioms Tidal.Chronicles.half
+#print axioms Tidal.Chronicles.Origin.level_time
+#print axioms Tidal.Chronicles.Origin.dual
+#print axioms Tidal.Chronicles.Origin.interleave
+#print axioms Tidal.Chronicles.polar
+#print axioms Tidal.Chronicles.polar_windows
+#print axioms Tidal.Prism.read_amplitude
+#print axioms Tidal.Prism.prototype
+#print axioms Tidal.Prism.intensity_law
+#print axioms Tidal.Prism.variation
+#print axioms Tidal.Prism.small_trace
+#print axioms Tidal.Prism.limit_power
+#print axioms Tidal.Prism.approaching
+#print axioms Tidal.Prism.approaching_all
+#print axioms Tidal.Prism.spread
+#print axioms Tidal.Prism.clearance
+#print axioms Tidal.Prism.margin
+#print axioms Tidal.Prism.departure
+#print axioms Tidal.Images.reciprocal
+#print axioms Tidal.Images.nearby
+#print axioms Tidal.Images.edge_error
+#print axioms Tidal.Images.synchronous
+#print axioms Tidal.Images.characteristic
+#print axioms Tidal.Images.intensity
+#print axioms Tidal.Images.strong
+#print axioms Tidal.Images.visible
+#print axioms Tidal.Chronicles.intensity_shift
+#print axioms Tidal.Chronicles.visible
+#print axioms Tidal.Volterra.open_paths
+#print axioms Tidal.Volterra.lift_cont
+#print axioms Tidal.Volterra.remainder
+#print axioms Tidal.Volterra.differential
+#print axioms Tidal.Volterra.superpose
+#print axioms Tidal.Volterra.derivative
+#print axioms Tidal.Volterra.gain
+#print axioms Tidal.Volterra.reverse
+#print axioms Tidal.Volterra.transform_deriv
+#print axioms Tidal.Volterra.residual_derivative
+#print axioms Tidal.Volterra.Solves.smooth
+#print axioms Tidal.Volterra.family
+#print axioms Tidal.Volterra.Family.variational
+#print axioms Tidal.Volterra.Family.density
+#print axioms Tidal.Volterra.Generates.work
+#print axioms Tidal.Volterra.Generates.symmetric
+#print axioms Tidal.Volterra.Family.form
+#print axioms Tidal.Volterra.Family.clock
+#print axioms Tidal.Volterra.Family.exact_flow
+#print axioms Tidal.Volterra.Exact.regular
+#print axioms Tidal.Volterra.Exact.inverse
+#print axioms Tidal.Volterra.Clock.compactify
+#print axioms Tidal.Volterra.Clock.integrate
+#print axioms Tidal.Volterra.Runs.unique
+#print axioms Tidal.Volterra.Runs.finish
+#print axioms Tidal.Volterra.Solves.run
+#print axioms Tidal.Volterra.Evolution.identify
+#print axioms Tidal.Volterra.Evolution.terminal
+#print axioms Tidal.Optical.full
+#print axioms Tidal.Optical.energy_smooth
+#print axioms Tidal.Optical.field_smooth
+#print axioms Tidal.Optical.differentiate
+#print axioms Tidal.Optical.canonical
+#print axioms Tidal.Optical.mass_term
+#print axioms Tidal.Optical.density
+#print axioms Tidal.Optical.square_at
+#print axioms Tidal.Optical.profile_limit
+#print axioms Tidal.Optical.regular_iff
+#print axioms Tidal.Optical.cyclic
+#print axioms Tidal.Optical.momentum
+#print axioms Tidal.Optical.dphase
+#print axioms Tidal.Optical.dtime
+#print axioms Tidal.Optical.evolution
+#print axioms Tidal.Optical.finite
+#print axioms Tidal.Volterra.Solves.descend
+#print axioms Tidal.Volterra.Evolution.unique
+#print axioms Tidal.Optical.Travel.proper
+#print axioms Tidal.Optical.Travel.arrives
+#print axioms Tidal.Optical.Travel.ends
+#print axioms Tidal.Optical.Travel.tends
+#print axioms Tidal.Optical.momentum_land
+#print axioms Tidal.Optical.Travel.through
+#print axioms Tidal.Optical.Travel.recover
+#print axioms Tidal.Optical.Travel.uniform
+#print axioms Tidal.Optical.Travel.area
+#print axioms Tidal.Optical.Travel.generic
+#print axioms Tidal.Optical.Travel.canonical_bound
+#print axioms Tidal.Optical.Travel.uniform_strip
+#print axioms Tidal.Optical.Travel.forward
+#print axioms Tidal.Optical.Travel.inverse_on
+#print axioms Tidal.Optical.Travel.backward
+#print axioms Tidal.Optical.Bundle.decompose
+#print axioms Tidal.Optical.Bundle.volume_preserving
+#print axioms Tidal.Optical.maps
+#print axioms Tidal.Optical.Travel.volume_preserving
+#print axioms Tidal.Optical.Travel.onto
+#print axioms Tidal.Optical.Travel.inverse
+#print axioms Tidal.Optical.Travel.inverse_smooth
+#print axioms Tidal.Optical.Travel.inverse_uniform
+#print axioms Tidal.Volterra.derivatives
+#print axioms Tidal.Volterra.jets
+#print axioms Tidal.Optical.Travel.smooth_limit
+#print axioms Tidal.Optical.Travel.homeo
+#print axioms Tidal.Uniqueness.Terminal.of_tail
+#print axioms Tidal.Generic.Survey.settlement
+#print axioms Tidal.Optical.height_zero
+#print axioms Tidal.Optical.mass_coefficient
+#print axioms Tidal.Optical.energy_limit
+#print axioms Tidal.Optical.scaled
+#print axioms Tidal.Optical.deficit
+#print axioms Tidal.Optical.alignment
+#print axioms Tidal.Optical.aligned
+#print axioms Tidal.Optical.Travel.almost
+#print axioms Tidal.Optical.Travel.joint
+#print axioms Tidal.MotionPeak.first
+#print axioms Tidal.MotionPeak.second
+#print axioms Tidal.MotionPeak.connection
+#print axioms Tidal.MotionPeak.boost_bound
+#print axioms Tidal.MotionPeak.slow
+#print axioms Tidal.MotionPeak.speed
+#print axioms Tidal.MotionPeak.central_slope
+#print axioms Tidal.MotionPeak.negative
+#print axioms Tidal.MotionPeak.classify
+#print axioms Tidal.MotionPeak.uniform
+#print axioms Tidal.MotionPeak.late
+#print axioms Tidal.MotionPeak.stationary
+#print axioms Tidal.MotionPeak.necessary
+#print axioms Tidal.MotionPeak.fall
+#print axioms Tidal.MotionPeak.Walk.interior
+#print axioms Tidal.MotionPeak.Walk.crosses
+#print axioms Tidal.MotionPeak.Walk.unique
+#print axioms Tidal.MotionPeak.Walk.ends
+#print axioms Tidal.MotionPeak.Walk.local_max
+#print axioms Tidal.MotionPeak.Walk.summit
+#print axioms Tidal.MotionPeak.Walk.single
+#print axioms Tidal.MotionPeak.Walk.strict
+#print axioms Tidal.MotionPeak.stationary_angle
+#print axioms Tidal.MotionPeak.cancel
+#print axioms Tidal.MotionPeak.polynomial
+#print axioms Tidal.MotionPeak.comparison
+#print axioms Tidal.MotionPeak.identities
+#print axioms Tidal.MotionPeak.read
+#print axioms Tidal.MotionPeak.accuracy
+#print axioms Tidal.MotionPeak.accurate
+#print axioms Tidal.MotionPeak.increasing
+#print axioms Tidal.MotionPeak.below
+#print axioms Tidal.MotionPeak.thresholds
+#print axioms Tidal.MotionPeak.decisions
+#print axioms Tidal.MotionPeak.rational
+#print axioms Tidal.MotionPeak.bound
+#print axioms Tidal.MotionPeak.small
+#print axioms Tidal.MotionPeak.charge
+#print axioms Tidal.MotionPeak.travel
+#print axioms Tidal.MotionPeak.stay
+#print axioms Tidal.MotionPeak.launch
+#print axioms Tidal.MotionPeak.proper_force
+#print axioms Tidal.MotionPeak.gradient
+#print axioms Tidal.MotionPeak.force_le
+#print axioms Tidal.MotionPeak.impulse
+#print axioms Tidal.MotionPeak.coframe
+#print axioms Tidal.MotionPeak.projection
+#print axioms Tidal.MotionPeak.variation
+#print axioms Tidal.MotionPeak.distance
+#print axioms Tidal.MotionPeak.maxima
+#print axioms Tidal.MotionPeak.minima
+#print axioms Tidal.MotionPeak.incidence
+#print axioms Tidal.MotionPeak.readout
+#print axioms Tidal.MotionPeak.walks
+#print axioms Tidal.MotionPeak.enumerates
+#print axioms Tidal.MotionPeak.calibrated
+#print axioms Tidal.MotionPeak.kept
+#print axioms Tidal.MotionPeak.laws
+#print axioms Tidal.MotionPeak.image
+#print axioms Tidal.MotionPeak.center
+#print axioms Tidal.MotionPeak.compare_s
+#print axioms Tidal.MotionPeak.speed_floor
+#print axioms Tidal.MotionPeak.clocks
+#print axioms Tidal.MotionPeak.bounded_delay
+#print axioms Tidal.MotionPeak.pair
+#print axioms Tidal.MotionPeak.correspond
+#print axioms Tidal.MotionPeak.position
+#print axioms Tidal.MotionPeak.before
+#print axioms Tidal.MotionPeak.normal_tests
+#print axioms Tidal.MotionPeak.close_tests
+#print axioms Tidal.MotionPeak.agree
+#print axioms Tidal.MotionPeak.sweeps
+#print axioms Tidal.MotionPeak.era
+#print axioms Tidal.Trim.preceding
+#print axioms Tidal.Trim.Stable.lower
+#print axioms Tidal.Trim.longest_le
+#print axioms Tidal.Trim.visible
+#print axioms Tidal.Trim.Census.trim
+#print axioms Tidal.Trim.Census.law
+#print axioms Tidal.Trim.Result.deletion
+#print axioms Tidal.Trim.census
+#print axioms Tidal.Trim.record
+#print axioms Tidal.Trim.area
+#print axioms Tidal.Trim.double
+#print axioms Tidal.Tally.around
+#print axioms Tidal.Tally.head
+#print axioms Tidal.Tally.digit
+#print axioms Tidal.Tally.all
+#print axioms Tidal.Tally.measured
+#print axioms Tidal.Tally.area
+#print axioms Tidal.Tally.curvature
+#print axioms Tidal.Tally.time
+#print axioms Tidal.Tally.flight
+#print axioms Tidal.Tally.normal
+#print axioms Tidal.Tally.calendar
+#print axioms Tidal.Tally.common
+#print axioms Tidal.Tally.extended
+#print axioms Tidal.Tally.difference
+#print axioms Tidal.Tally.shift
+#print axioms Tidal.Tally.uniform
+#print axioms Tidal.Tally.clamp
+#print axioms Tidal.Tally.Estimate.slope
+#print axioms Tidal.Tally.Estimate.limit
+#print axioms Tidal.Tally.estimate
+#print axioms Tidal.Tally.denoms
+#print axioms Tidal.Tally.offset
+#print axioms Tidal.Tally.interval
+#print axioms Tidal.Tally.recenter
+#print axioms Tidal.Tally.directly
+#print axioms Tidal.Tally.restarted
+#print axioms Tidal.Tally.Estimate.top
+#print axioms Tidal.Tally.rebased
+#print axioms Tidal.Tally.locate
+#print axioms Tidal.Tally.level
+#print axioms Tidal.Tally.report
+#print axioms Tidal.Tally.free
+#print axioms Tidal.Tally.stationary
+#print axioms Tidal.Tally.reverse
+#print axioms Tidal.Forecast.accuracy
+#print axioms Tidal.Forecast.cost
+#print axioms Tidal.Forecast.Band.correct
+#print axioms Tidal.Forecast.precision
+#print axioms Tidal.Forecast.date
+#print axioms Tidal.Forecast.fits
+#print axioms Tidal.Forecast.large
+#print axioms Tidal.Forecast.sharp
+#print axioms Tidal.Forecast.compare
+#print axioms Tidal.Forecast.forecast
+#print axioms Tidal.Forecast.path
+#print axioms Tidal.Forecast.rule
+#print axioms Tidal.Forecast.limit
+#print axioms Tidal.Forecast.exact_reading
+#print axioms Tidal.Forecast.sites
+#print axioms Tidal.Forecast.measure_height
+#print axioms Tidal.Forecast.common_rule
+#print axioms Tidal.Sundial.series
+#print axioms Tidal.Sundial.falling
+#print axioms Tidal.Sundial.static_clock
+#print axioms Tidal.Sundial.residual
+#print axioms Tidal.Sundial.both
+#print axioms Tidal.Sundial.geodesic
+#print axioms Tidal.Sundial.normal
+#print axioms Tidal.Sundial.simple
+#print axioms Tidal.Sundial.critical
+#print axioms Tidal.Sundial.balance_time
+#print axioms Tidal.Sundial.entire
+#print axioms Tidal.Sundial.central
+#print axioms Tidal.Sundial.power
+#print axioms Tidal.Sundial.gaps
+#print axioms Tidal.Sundial.transfer
+#print axioms Tidal.Sundial.timing
+#print axioms Tidal.Sundial.measured
+#print axioms Tidal.Sundial.regular
+#print axioms Tidal.Readout.models
+#print axioms Tidal.Readout.Model.phase
+#print axioms Tidal.Readout.test
+#print axioms Tidal.Readout.checked
+#print axioms Tidal.Readout.room_iff
+#print axioms Tidal.Readout.Room.ratio
+#print axioms Tidal.Readout.Close.room
+#print axioms Tidal.Readout.iff_budget
+#print axioms Tidal.Readout.budget_limit
+#print axioms Tidal.Readout.adaptive
+#print axioms Tidal.Readout.calibrated
+#print axioms Tidal.Readout.capacity
+#print axioms Tidal.Readout.at_cost
+#print axioms Tidal.Readout.automatic
+#print axioms Tidal.Readout.logarithmic
+#print axioms Tidal.Readout.reported_test
+#print axioms Tidal.Readout.true_test
+#print axioms Tidal.Readout.reported
+#print axioms Tidal.Readout.room_of_lt
+#print axioms Tidal.Readout.Lengths.law
+#print axioms Tidal.Critical.quadratic
+#print axioms Tidal.Critical.cubic
+#print axioms Tidal.Critical.segment
+#print axioms Tidal.Critical.first
+#print axioms Tidal.Critical.identity
+#print axioms Tidal.Critical.asymptotic
+#print axioms Tidal.Critical.diverges
+#print axioms Tidal.Critical.ray_of
+#print axioms Tidal.Critical.ray
+#print axioms Tidal.Critical.excursions
+#print axioms Tidal.Critical.threshold
+#print axioms Tidal.Critical.Ray.power_id
+#print axioms Tidal.Critical.Ray.lower
+#print axioms Tidal.Critical.Ray.near
+#print axioms Tidal.Critical.Ray.safe
+#print axioms Tidal.Critical.Ray.maximum
+#print axioms Tidal.Critical.high
+#print axioms Tidal.Critical.converges
+#print axioms Tidal.Critical.limit_worst
+#print axioms Tidal.Critical.relative
+#print axioms Tidal.Critical.maximizers
+#print axioms Tidal.Critical.equality
+#print axioms Tidal.Critical.outside
+#print axioms Tidal.Letter.middle_sorted
+#print axioms Tidal.Letter.gaps_sorted
+#print axioms Tidal.Letter.gap_clearance
+#print axioms Tidal.Readout.five
+#print axioms Tidal.Readout.decode
+#print axioms Tidal.Readout.extracts
+#print axioms Tidal.Readout.exists_five
+#print axioms Tidal.Readout.Reading.From.regular
+#print axioms Tidal.Readout.Reading.From.clearance
+#print axioms Tidal.Readout.Reading.From.year_eq
+#print axioms Tidal.Readout.Reading.From.branch
+#print axioms Tidal.Dial.quiet_bare
+#print axioms Tidal.Letter.sufficient.mono
+#print axioms Tidal.Letter.Logbook.Zoom.calibration
+#print axioms Tidal.Letter.Actual.relative_clock
+#print axioms Tidal.Readout.same_years
+#print axioms Tidal.Readout.read_dates
+#print axioms Tidal.Readout.both_clocks
+#print axioms Tidal.Readout.phase_eq
+#print axioms Tidal.Readout.ahead_congr
+#print axioms Tidal.Readout.read_budget
+#print axioms Tidal.Readout.rapid
+#print axioms Tidal.Readout.distance_pos
+#print axioms Tidal.Readout.comparison
+#print axioms Tidal.Readout.relative
+#print axioms Tidal.Readout.relative_margin
+#print axioms Tidal.Readout.span
+#print axioms Tidal.Readout.bounded
+#print axioms Tidal.Readout.Bounded.top
+#print axioms Tidal.Readout.Bounded.units
+#print axioms Tidal.Readout.Bounded.covers
+#print axioms Tidal.Readout.guard
+#print axioms Tidal.Readout.accuracy
+#print axioms Tidal.Readout.Fits.covers
+#print axioms Tidal.Readout.Fits.room
+#print axioms Tidal.Readout.successful
+#print axioms Tidal.Readout.shorter
+#print axioms Tidal.Readout.sufficient_precision
+#print axioms Tidal.Readout.modest
+#print axioms Tidal.Readout.truncate
+#print axioms Tidal.Readout.part
+#print axioms Tidal.Readout.limit_ratio
+#print axioms Tidal.Readout.full_reserve
+#print axioms Tidal.Readout.directions
+#print axioms Tidal.Readout.simultaneous
+#print axioms Tidal.Conservation.primitive_of
+#print axioms Tidal.Conservation.Primitive.unique
+#print axioms Tidal.Conservation.integral
+#print axioms Tidal.Conservation.monodromy
+#print axioms Tidal.Conservation.circulation
+#print axioms Tidal.Conservation.periodic_iff
+#print axioms Tidal.Conservation.momentum_eq
+#print axioms Tidal.Conservation.closed
+#print axioms Tidal.Conservation.dual
+#print axioms Tidal.Conservation.charge_at
+#print axioms Tidal.Conservation.shift
+#print axioms Tidal.Conservation.single_valued
+#print axioms Tidal.Conservation.swap
+#print axioms Tidal.Conservation.wave_f
+#print axioms Tidal.Conservation.mixed_q
+#print axioms Tidal.Conservation.wave_χ
+#print axioms Tidal.Conservation.orthogonal
+#print axioms Tidal.Conservation.spatial_zero
+#print axioms Tidal.Conservation.derivative
+#print axioms Tidal.Conservation.square
+#print axioms Tidal.Conservation.lever_pos
+#print axioms Tidal.Conservation.averaging
+#print axioms Tidal.Conservation.identity
+#print axioms Tidal.Conservation.decay
+#print axioms Tidal.Conservation.rate
+#print axioms Tidal.Conservation.strict
+#print axioms Tidal.Conservation.equality
+#print axioms Tidal.Conservation.motionless
+#print axioms Tidal.Conservation.no_shear
+#print axioms Tidal.Conservation.frozen
+#print axioms Tidal.Conservation.homogeneous
+#print axioms Tidal.Conservation.drop
+#print axioms Tidal.Conservation.equality_iff
+#print axioms Tidal.Records.Window.segment
+#print axioms Tidal.Records.rates
+#print axioms Tidal.Records.gauss
+#print axioms Tidal.Records.response
+#print axioms Tidal.Records.flexible
+#print axioms Tidal.Records.homogeneous
+#print axioms Tidal.Records.invariant
+#print axioms Tidal.Records.scalar
+#print axioms Tidal.Records.Copies.crossings
+#print axioms Tidal.Records.Copies.pair
+#print axioms Tidal.Records.peaks_iff
+#print axioms Tidal.Records.normal_pair
+#print axioms Tidal.Records.normal_scale
+#print axioms Tidal.Records.strength
+#print axioms Tidal.Records.window_eq
+#print axioms Tidal.Records.common
+#print axioms Tidal.Records.laws
+#print axioms Tidal.Records.timed
+#print axioms Tidal.Records.sampling
+#print axioms Tidal.Records.normal
+#print axioms Tidal.Records.flight
+#print axioms Tidal.Records.arc
+#print axioms Tidal.Records.split
+#print axioms Tidal.FreeFall.unit
+#print axioms Tidal.FreeFall.charges
+#print axioms Tidal.FreeFall.components
+#print axioms Tidal.FreeFall.shift
+#print axioms Tidal.FreeFall.cancel
+#print axioms Tidal.FreeFall.impulse
+#print axioms Tidal.FreeFall.dx
+#print axioms Tidal.FreeFall.dy
+#print axioms Tidal.FreeFall.db
+#print axioms Tidal.FreeFall.parallel
+#print axioms Tidal.FreeFall.drive
+#print axioms Tidal.FreeFall.follows
+#print axioms Tidal.FreeFall.Geodesic.strict
+#print axioms Tidal.FreeFall.frame
+#print axioms Tidal.FreeFall.covariant
+#print axioms Tidal.FreeFall.lift
+#print axioms Tidal.FreeFall.local_law
+#print axioms Tidal.FreeFall.geodesic
+#print axioms Tidal.FreeFall.seconds
+#print axioms Tidal.FreeFall.once
+#print axioms Tidal.FreeFall.duration
+#print axioms Tidal.FreeFall.arrival
+#print axioms Tidal.FreeFall.change_lift
+#print axioms Tidal.FreeFall.stays
+#print axioms Tidal.FreeFall.confined
+#print axioms Tidal.FreeFall.trapped
+#print axioms Tidal.FreeFall.horizon
+#print axioms Tidal.FreeFall.onboard
+#print axioms Tidal.FreeFall.late
+#print axioms Tidal.FreeFall.interior
+#print axioms Tidal.FreeFall.start
+#print axioms Tidal.FreeFall.terminal
+#print axioms Tidal.FreeFall.settles
+#print axioms Tidal.FreeFall.free
+#print axioms Tidal.FreeFall.launch
+#print axioms Tidal.FreeFall.position
+#print axioms Tidal.FreeFall.index_eq
+#print axioms Tidal.FreeFall.free_at
+#print axioms Tidal.FreeFall.normals
+#print axioms Tidal.FreeFall.journeys
+#print axioms Tidal.FreeFall.prescribe
+#print axioms Tidal.FreeFall.angular
+#print axioms Tidal.FreeFall.derivative
+#print axioms Tidal.FreeFall.clock_rate
+#print axioms Tidal.Arrivals.bound
+#print axioms Tidal.Arrivals.avoids
+#print axioms Tidal.Arrivals.budget
+#print axioms Tidal.Arrivals.null
+#print axioms Tidal.Arrivals.travels
+#print axioms Tidal.Arrivals.destination
+#print axioms Tidal.Arrivals.momentum
+#print axioms Tidal.Arrivals.normals
+#print axioms Tidal.Arrivals.geodesics
+#print axioms Tidal.Arrivals.cover
+#print axioms Tidal.Arrivals.pull
+#print axioms Tidal.Arrivals.stand
+#print axioms Tidal.Arrivals.move
+#print axioms Tidal.Arrivals.regular
+#print axioms Tidal.Arrivals.inserted
+#print axioms Tidal.Arrivals.event_limit
+#print axioms Tidal.Arrivals.wrapped
+#print axioms Tidal.Arrivals.Fits.standing
+#print axioms Tidal.Arrivals.Fits.moving
+#print axioms Tidal.Arrivals.Fits.fixed
+#print axioms Tidal.Arrivals.Fits.approximation
+#print axioms Tidal.Arrivals.Fits.convergence
+#print axioms Tidal.Arrivals.Fits.full
+#print axioms Tidal.Arrivals.assign
+#print axioms Tidal.Arrivals.original
+#print axioms Tidal.Arrivals.ending
+#print axioms Tidal.Arrivals.starting
+#print axioms Tidal.Universal.catalogue
+#print axioms Tidal.Universal.approximate
+#print axioms Tidal.Universal.near
+#print axioms Tidal.Universal.recurrent
+#print axioms Tidal.Universal.transfer
+#print axioms Tidal.Universal.increasing
+#print axioms Tidal.Universal.allowance
+#print axioms Tidal.Universal.extract
+#print axioms Tidal.Universal.lift
+#print axioms Tidal.Universal.constant
+#print axioms Tidal.Universal.regular
+#print axioms Tidal.Universal.evaluate
+#print axioms Tidal.Universal.initial
+#print axioms Tidal.Universal.local_bound
+#print axioms Tidal.Universal.dense
+#print axioms Tidal.Universal.family
+#print axioms Tidal.Universal.radial
+#print axioms Tidal.Universal.ending
+#print axioms Tidal.Universal.original
+#print axioms Tidal.Universal.starting
+#print axioms Tidal.Focus.Rate.equation
+#print axioms Tidal.Focus.Field.change
+#print axioms Tidal.Focus.Field.along
+#print axioms Tidal.Focus.joint
+#print axioms Tidal.Focus.compact
+#print axioms Tidal.Focus.Rate.slope
+#print axioms Tidal.Focus.Strip.change
+#print axioms Tidal.Focus.Strip.Period.move
+#print axioms Tidal.Focus.Strip.maximum
+#print axioms Tidal.Focus.unique
+#print axioms Tidal.Focus.linear
+#print axioms Tidal.Focus.unit
+#print axioms Tidal.Focus.unique_best
+#print axioms Tidal.Focus.Strip.Period.adjoint
+#print axioms Tidal.Focus.regular
+#print axioms Tidal.Focus.implicit
+#print axioms Tidal.Focus.Strip.vary
+#print axioms Tidal.Focus.Strip.Varies.linearized
+#print axioms Tidal.Focus.Strip.Varies.shifted
+#print axioms Tidal.Focus.Strip.add_boundary
+#print axioms Tidal.Focus.Strip.Varies.action
+#print axioms Tidal.Focus.Strip.Varies.first
+#print axioms Tidal.Focus.Strip.Max.direction
+#print axioms Tidal.Focus.Strip.Max.normal
+#print axioms Tidal.Focus.Strip.longest
+#print axioms Tidal.Focus.laws
+#print axioms Tidal.Focus.preserve
+#print axioms Tidal.Focus.nonpositive
+#print axioms Tidal.Focus.Strip.Varies.quadratic
+#print axioms Tidal.Focus.Strip.Longest.test
+#print axioms Tidal.Focus.Strip.Longest.trial
+#print axioms Tidal.Focus.Strip.index_eq
+#print axioms Tidal.Focus.Strip.Longest.ratio
+#print axioms Tidal.Focus.Strip.Longest.growth_rate
+#print axioms Tidal.Focus.square
+#print axioms Tidal.Focus.Strip.saving_pos
+#print axioms Tidal.Focus.Strip.identity
+#print axioms Tidal.Focus.Strip.Longest.balance
+#print axioms Tidal.Focus.Strip.Longest.endpoints
+#print axioms Tidal.Focus.Strip.Longest.estimate
+#print axioms Tidal.Focus.Strip.time_limit
+#print axioms Tidal.Focus.partial_t
+#print axioms Tidal.Focus.partial_x
+#print axioms Tidal.Focus.initial
+#print axioms Tidal.Focus.lapse_rate
+#print axioms Tidal.Focus.periodic
+#print axioms Tidal.Focus.curvature
+#print axioms Tidal.Focus.remaining
+#print axioms Tidal.Focus.trace
+#print axioms Tidal.Focus.strict
+#print axioms Tidal.Focus.Clock.disk
+#print axioms Tidal.Focus.Clock.trip
+#print axioms Tidal.Focus.finite
+#print axioms Tidal.Focus.minimum
+#print axioms Tidal.Focus.collar
+#print axioms Tidal.Focus.section_mean
+#print axioms Tidal.Focus.lower
+#print axioms Tidal.Focus.upper
+#print axioms Tidal.Focus.gain_pos
+#print axioms Tidal.Focus.price
+#print axioms Tidal.Focus.lower_cost
+#print axioms Tidal.Focus.Collar.bounds
+#print axioms Tidal.Focus.Collar.cost
+#print axioms Tidal.Focus.gap_pos
+#print axioms Tidal.Focus.Collar.limit
+#print axioms Tidal.Focus.focusing
+#print axioms Tidal.Focus.travel_length
+#print axioms Tidal.Focus.projection
+#print axioms Tidal.Focus.Watch.normalize
+#print axioms Tidal.Focus.Watch.duration
+#print axioms Tidal.Focus.Watch.lifetime
+#print axioms Tidal.Focus.observer
+#print axioms Tidal.Focus.observers
+#print axioms Tidal.Paths.chord
+#print axioms Tidal.Paths.causal
+#print axioms Tidal.Paths.Past.secant
+#print axioms Tidal.Paths.Past.distance
+#print axioms Tidal.Paths.Past.graph
+#print axioms Tidal.Paths.Graph.cont
+#print axioms Tidal.Paths.sample
+#print axioms Tidal.Paths.Short.window
+#print axioms Tidal.Paths.Graph.margin
+#print axioms Tidal.Paths.Short.diff
+#print axioms Tidal.Paths.Graph.converges
+#print axioms Tidal.Paths.Margin.compare
+#print axioms Tidal.Paths.Graph.watch
+#print axioms Tidal.Paths.Graph.duration
+#print axioms Tidal.Paths.Past.duration
+#print axioms Tidal.Paths.focusing
+#print axioms Tidal.Paths.lifetime
+#print axioms Tidal.Paths.Route.Causal.measurable
+#print axioms Tidal.Paths.Route.Causal.integrable
+#print axioms Tidal.Paths.Route.Causal.past
+#print axioms Tidal.Paths.Route.Causal.limit
+#print axioms Tidal.Paths.Route.focusing
+#print axioms Tidal.Focus.twist_bound
+#print axioms Tidal.Focus.Collar.size
+#print axioms Tidal.Focus.gain_limit
+#print axioms Tidal.Focus.Collar.gap_eq
+#print axioms Tidal.Paths.Route.Causal.bound
+#print axioms Tidal.Paths.Route.Runs.reaches
+#print axioms Tidal.Paths.Route.Runs.position
+#print axioms Tidal.Paths.Route.Causal.optical
+#print axioms Tidal.Paths.Route.Runs.optical
+#print axioms Tidal.Paths.Route.Runs.path
+#print axioms Tidal.Paths.Route.Runs.copies
+#print axioms Tidal.Paths.Route.Runs.record
+#print axioms Tidal.Paths.root_compare
+#print axioms Tidal.Paths.bound
+#print axioms Tidal.Paths.Route.Causal.width
+#print axioms Tidal.Paths.Route.Runs.ceiling
+#print axioms Tidal.Paths.proper_order
+#print axioms Tidal.Paths.Route.Runs.upper
+#print axioms Tidal.Paths.Timelike.clock
+#print axioms Tidal.Paths.tangent
+#print axioms Tidal.Paths.rides
+#print axioms Tidal.Paths.realize
+#print axioms Tidal.Paths.gain
+#print axioms Tidal.Paths.diff_retarded
+#print axioms Tidal.Paths.changes
+#print axioms Tidal.Paths.choice
+#print axioms Tidal.Paths.operate
+#print axioms Tidal.Paths.fraction
+#print axioms Tidal.Paths.achieves
+#print axioms Tidal.Paths.Timelike.upper
+#print axioms Tidal.Paths.change_unit
+#print axioms Tidal.Paths.rescale
+#print axioms Tidal.Paths.Timelike.single
+#print axioms Tidal.Paths.Route.Runs.single
+#print axioms Tidal.Dilation.related
+#print axioms Tidal.Dilation.Related.lapse
+#print axioms Tidal.Dilation.Related.expansion
+#print axioms Tidal.Dilation.shift_diff
+#print axioms Tidal.Dilation.Related.fixed
+#print axioms Tidal.Dilation.Related.frame
+#print axioms Tidal.Dilation.Related.metric
+#print axioms Tidal.Dilation.dilation
+#print axioms Tidal.Dilation.Related.index
+#print axioms Tidal.Dilation.Related.measured
+#print axioms Tidal.Dilation.Related.observer
+#print axioms Tidal.Dilation.Related.geodesic
+#print axioms Tidal.Dilation.Related.elapsed
+#print axioms Tidal.Dilation.Related.remaining
+#print axioms Tidal.Dilation.tangent
+#print axioms Tidal.Dilation.Related.causal
+#print axioms Tidal.Dilation.Related.duration
+#print axioms Tidal.Dilation.Related.reach
+#print axioms Tidal.Returns.derivative
+#print axioms Tidal.Returns.segment
+#print axioms Tidal.Returns.enclosure
+#print axioms Tidal.Returns.earlier
+#print axioms Tidal.Returns.origin
+#print axioms Tidal.Returns.same
+#print axioms Tidal.Returns.rebase
+#print axioms Tidal.Returns.Initial.radial
+#print axioms Tidal.Returns.Initial.entire
+#print axioms Tidal.Returns.Initial.winds
+#print axioms Tidal.Returns.Initial.nonzero
+#print axioms Tidal.Returns.Initial.independent
+#print axioms Tidal.Surge.squares
+#print axioms Tidal.Surge.margin
+#print axioms Tidal.Surge.separation
+#print axioms Tidal.Invariant.coordinates
+#print axioms Tidal.Invariant.real_test
+#print axioms Tidal.Invariant.bound
+#print axioms Tidal.Invariant.polynomial
+#print axioms Tidal.Invariant.magnitude
+#print axioms Tidal.Invariant.lower
+#print axioms Tidal.Invariant.late
+#print axioms Tidal.Invariant.comparison
+#print axioms Tidal.Invariant.physical
+#print axioms Tidal.Invariant.radial
+#print axioms Tidal.Invariant.arc
+#print axioms Tidal.Invariant.Growth.frames
+#print axioms Tidal.Invariant.Growth.diverges
+#print axioms Tidal.Invariant.Growth.blowup
+#print axioms Tidal.Invariant.Growth.no_limit
+#print axioms Tidal.Invariant.mixed
+#print axioms Tidal.Invariant.clock
+#print axioms Tidal.Invariant.remaining
+#print axioms Tidal.Invariant.proper
+#print axioms Tidal.Invariant.simultaneous
+#print axioms Tidal.Invariant.all_normals
+#print axioms Tidal.Invariant.Timed.diverges
+#print axioms Tidal.Invariant.test
+#print axioms Tidal.Invariant.free
+#print axioms Tidal.Returns.Initial.poles
+#print axioms Tidal.Returns.ascending
+#print axioms Tidal.Returns.level
+#print axioms Tidal.Returns.half
+#print axioms Tidal.Returns.match_pair
+#print axioms Tidal.Returns.alternate
+#print axioms Tidal.Returns.Interleaves.read
+#print axioms Tidal.Returns.windows
+#print axioms Tidal.Returns.polar_law
+#print axioms Tidal.Returns.Initial.axes
+#print axioms Tidal.Returns.Initial.speed
+#print axioms Tidal.Returns.distance
+#print axioms Tidal.Returns.endpoint
+#print axioms Tidal.Returns.extend
+#print axioms Tidal.Returns.observe
+#print axioms Tidal.Returns.remote
+#print axioms Tidal.Returns.Initial.statistics
+#print axioms Tidal.Returns.realize
+#print axioms Tidal.Returns.sample
+#print axioms Tidal.Returns.population
+#print axioms Tidal.Returns.crossing
+#print axioms Tidal.Returns.causal_segment
+#print axioms Tidal.Returns.projection
+#print axioms Tidal.Returns.Traverse.project
+#print axioms Tidal.Returns.Traverse.travel
+#print axioms Tidal.Returns.summit
+#print axioms Tidal.Returns.top
+#print axioms Tidal.Returns.maximum_iff
+#print axioms Tidal.Returns.encounter
+#print axioms Tidal.Returns.traversals
+#print axioms Tidal.Returns.centers
+#print axioms Tidal.Returns.golden_level
+#print axioms Tidal.Returns.radical
+#print axioms Tidal.Returns.thresholds
+#print axioms Tidal.Returns.center_limit
+#print axioms Tidal.Returns.sequence
+#print axioms Tidal.Returns.alternative
+#print axioms Tidal.Returns.separation
+#print axioms Tidal.Returns.gap
+#print axioms Tidal.Returns.Initial.behavior
+#print axioms Tidal.Geometry.Model.raw_eq
+#print axioms Tidal.Geometry.Model.smooth_raw
+#print axioms Tidal.Preserve.differential
+#print axioms Tidal.Preserve.rank
+#print axioms Tidal.Preserve.smooth_sensor
+#print axioms Tidal.Preserve.sensor_eq
+#print axioms Tidal.Preserve.physical_eq
+#print axioms Tidal.Preserve.smooth_physical
+#print axioms Tidal.Preserve.value_eq
+#print axioms Tidal.Preserve.observe
+#print axioms Tidal.Preserve.scalar
+#print axioms Tidal.Preserve.rank_stable
+#print axioms Tidal.Preserve.spatial
+#print axioms Tidal.Preserve.error_eq
+#print axioms Tidal.Preserve.continuous_error
+#print axioms Tidal.Preserve.square
+#print axioms Tidal.Preserve.sobolev
+#print axioms Tidal.Preserve.slice
+#print axioms Tidal.Preserve.joint
+#print axioms Tidal.Preserve.strict
+#print axioms Tidal.Preserve.finite
+#print axioms Tidal.Preserve.proximity
+#print axioms Tidal.Preserve.destination
+#print axioms Tidal.Preserve.target
+#print axioms Tidal.Preserve.arrive
+#print axioms Tidal.Preserve.normals
+#print axioms Tidal.Preserve.flights
+#print axioms Tidal.Preserve.outcome
+#print axioms Tidal.Preserve.select
+#print axioms Tidal.Preserve.ending
+#print axioms Tidal.Preserve.original
+#print axioms Tidal.Preserve.starting
+#print axioms Tidal.Transport.radial
+#print axioms Tidal.Transport.Radial.potentials
+#print axioms Tidal.Transport.Radial.geodesic
+#print axioms Tidal.Transport.Radial.normalized
+#print axioms Tidal.Transport.Radial.velocity
+#print axioms Tidal.Transport.Radial.connection
+#print axioms Tidal.Transport.Radial.limit
+#print axioms Tidal.Transport.Radial.canonical
+#print axioms Tidal.Transport.Radial.settles
+#print axioms Tidal.Transport.Radial.estimate
+#print axioms Tidal.Transport.Radial.slope
+#print axioms Tidal.Transport.Radial.energy
+#print axioms Tidal.Transport.Radial.axial
+#print axioms Tidal.Transport.decode_encode
+#print axioms Tidal.Transport.encode_decode
+#print axioms Tidal.Transport.smooth_encode
+#print axioms Tidal.Transport.smooth_decode
+#print axioms Tidal.Transport.Radial.clock
+#print axioms Tidal.Transport.Radial.conjugate
+#print axioms Tidal.Transport.Radial.formula
+#print axioms Tidal.Transport.one_form
+#print axioms Tidal.Transport.two_form
+#print axioms Tidal.Transport.descend
+#print axioms Tidal.Transport.Radial.finite
+#print axioms Tidal.Transport.Radial.ends
+#print axioms Tidal.Transport.Radial.times
+#print axioms Tidal.Transport.Radial.plane
+#print axioms Tidal.Transport.Radial.terminal
+#print axioms Tidal.Transport.Radial.continuous
+#print axioms Tidal.Transport.Radial.onto
+#print axioms Tidal.Transport.Radial.diffeo
+#print axioms Tidal.Transport.Radial.through
+#print axioms Tidal.Transport.Radial.jets
+#print axioms Tidal.Transport.Radial.light
+#print axioms Tidal.Transport.Radial.travel_iff
+#print axioms Tidal.Transport.Radial.travel
+#print axioms Tidal.Transport.area_scale
+#print axioms Tidal.Transport.conjugate_area
+#print axioms Tidal.Transport.Radial.area
+#print axioms Tidal.Transport.Radial.volume
+#print axioms Tidal.Transport.Radial.plane_area
+#print axioms Tidal.Transport.Radial.plane_onto
+#print axioms Tidal.Transport.Radial.preserves
+#print axioms Tidal.Transport.final_variation
+#print axioms Tidal.Transport.Radial.displacement
+#print axioms Tidal.Transport.Radial.position_bound
+#print axioms Tidal.Transport.Radial.canonical_bound
+#print axioms Tidal.Transport.Radial.uniform
+#print axioms Tidal.Transport.Radial.uniform_strip
+#print axioms Tidal.Transport.Radial.forward
+#print axioms Tidal.Transport.Radial.finite_homeo
+#print axioms Tidal.Transport.Radial.inverse_regular
+#print axioms Tidal.Transport.Radial.homeomorphism
+#print axioms Tidal.Transport.Radial.backward
+#print axioms Tidal.Transport.fast
+#print axioms Tidal.Transport.advance
+#print axioms Tidal.Transport.Radial.aperture
+#print axioms Tidal.Transport.Radial.difference
+#print axioms Tidal.Transport.Radial.unbounded
+#print axioms Tidal.Transport.Radial.sharp_strip
+#print axioms Tidal.Transport.evolve_deck
+#print axioms Tidal.Transport.orbit_add
+#print axioms Tidal.Transport.elapsed_add
+#print axioms Tidal.Transport.flow_deck
+#print axioms Tidal.Transport.duration_deck
+#print axioms Tidal.Transport.Radial.finish_deck
+#print axioms Tidal.Transport.Radial.end_deck
+#print axioms Tidal.Transport.Radial.terminal_pair
+#print axioms Tidal.Transport.Radial.clear_plane
+#print axioms Tidal.Transport.Radial.clear
+#print axioms Tidal.Transport.Radial.regular_launch
+#print axioms Tidal.Periods.Cell.commutes
+#print axioms Tidal.Periods.Cell.descends
+#print axioms Tidal.Periods.Cell.homeomorphism
+#print axioms Tidal.Periods.Cell.compare
+#print axioms Tidal.Periods.Cell.preserves
+#print axioms Tidal.Periods.cylinder
+#print axioms Tidal.Periods.full
+#print axioms Tidal.Periods.finite
+#print axioms Tidal.Periods.arrival
+#print axioms Tidal.Periods.transverse
+#print axioms Tidal.Periods.homeo
+#print axioms Tidal.Periods.bounds
+#print axioms Tidal.Periods.compact
+#print axioms Tidal.Periods.local_uniform
+#print axioms Tidal.Periods.sharp
+#print axioms Tidal.Periods.backward
+#print axioms Tidal.Periods.criterion
+#print axioms Tidal.Periods.bijective
+#print axioms Tidal.Periods.compact_inverse
+#print axioms Tidal.Uniqueness.light_of_coarse
+#print axioms Tidal.Uniqueness.Light.travel
+#print axioms Tidal.Uniqueness.Light.terminal
+#print axioms Tidal.Uniqueness.Terminal.of_square
+#print axioms Tidal.Scattering.twist_wave
+#print axioms Tidal.Uniqueness.unique
+#print axioms Tidal.Periods.bounded_iff
+#print axioms Tidal.Periods.coarse
+#print axioms Tidal.Periods.reconstruct
+#print axioms Tidal.Periods.distance_limit
+#print axioms Tidal.Periods.finite_slice
+#print axioms Tidal.Periods.reversible
+#print axioms Tidal.Periods.homeomorphisms
+#print axioms Tidal.Belt.ready
+#print axioms Tidal.Belt.Central.constant
+#print axioms Tidal.Belt.Central.safe
+#print axioms Tidal.Belt.Central.frozen
+#print axioms Tidal.Belt.Central.cool
+#print axioms Tidal.Belt.Central.offset
+#print axioms Tidal.Belt.Central.physical
+#print axioms Tidal.Belt.interior
+#print axioms Tidal.Belt.growing
+#print axioms Tidal.Belt.covers
+#print axioms Tidal.Belt.transfer
+#print axioms Tidal.Belt.fourth
+#print axioms Tidal.Belt.physical_gap
+#print axioms Tidal.Belt.suppression
+#print axioms Tidal.Belt.observation
+#print axioms Tidal.Belt.equality
+#print axioms Tidal.Belt.power
+#print axioms Tidal.Belt.passages
+#print axioms Tidal.Belt.measured
+#print axioms Tidal.Belt.each
+#print axioms Tidal.Belt.simultaneous
+#print axioms Tidal.Tetrad.observe
+#print axioms Tidal.Tetrad.Related.balance
+#print axioms Tidal.Tetrad.Related.cuts
+#print axioms Tidal.Tetrad.Related.dials
+#print axioms Tidal.Tetrad.Related.precision
+#print axioms Tidal.Tetrad.attached
+#print axioms Tidal.Tetrad.launched
+#print axioms Tidal.Tetrad.remaining_eq
+#print axioms Tidal.Tetrad.branch
+#print axioms Tidal.Tetrad.central
+#print axioms Tidal.Tetrad.records
+#print axioms Tidal.Tetrad.events
+#print axioms Tidal.Tetrad.decode
+#print axioms Tidal.Tetrad.timer
+#print axioms Tidal.Tetrad.radial
+#print axioms Tidal.Tetrad.speed
+#print axioms Tidal.Tetrad.travel
+#print axioms Tidal.Tetrad.away
+#print axioms Tidal.Tetrad.plane
+#print axioms Tidal.Tetrad.full
+#print axioms Tidal.Tetrad.Normal.observe
+#print axioms Tidal.Tetrad.Normal.later
+#print axioms Tidal.Tetrad.Normal.left
+#print axioms Tidal.Tetrad.normal_clock
+#print axioms Tidal.Tetrad.normal
+#print axioms Tidal.Tetrad.maximum
+#print axioms Tidal.Tetrad.scalar_eq
+#print axioms Tidal.Tetrad.arrives
+#print axioms Tidal.Tetrad.geodesic
+#print axioms Tidal.Tetrad.uniform
+#print axioms Tidal.Tetrad.calibration
+#print axioms Tidal.Tetrad.encounter
+#print axioms Tidal.Tetrad.peaks
+#print axioms Tidal.Tetrad.directions
+#print axioms Tidal.Tetrad.drift
+#print axioms Tidal.Tetrad.budget
+#print axioms Tidal.Tetrad.margin
+#print axioms Tidal.Tetrad.slice
+#print axioms Tidal.Tetrad.extension
+#print axioms Tidal.Tetrad.arrivals
+#print axioms Tidal.Tetrad.fall
+#print axioms Tidal.Tetrad.realize
+#print axioms Tidal.Tetrad.Related.noise
+#print axioms Tidal.Tetrad.Related.clearance
+#print axioms Tidal.Tetrad.Related.regular
+#print axioms Tidal.Tetrad.Related.five
+#print axioms Tidal.Tetrad.band_iff
+#print axioms Tidal.Tetrad.matrix
+#print axioms Tidal.Tetrad.remains
+#print axioms Tidal.Tetrad.gap
+#print axioms Tidal.Tetrad.ratio_left
+#print axioms Tidal.Tetrad.share
+#print axioms Tidal.Generic.Standard.marginal
+#print axioms Tidal.Tetrad.vacuum
+#print axioms Tidal.Tetrad.stability
+#print axioms Tidal.Tetrad.instrument_five
+#print axioms Tidal.Tetrad.trigger
+#print axioms Tidal.Tetrad.noisy_trigger
+#print axioms Tidal.Tetrad.widths
+#print axioms Tidal.Readout.clearance_units
+#print axioms Tidal.Readout.bounded_in
+#print axioms Tidal.Readout.successful_in
+#print axioms Tidal.Readout.with_units
+#print axioms Tidal.Tetrad.Related.unit_report
+#print axioms Tidal.Tetrad.quoted
+#print axioms Tidal.Tetrad.era_late
+#print axioms Tidal.Tetrad.margin_iff
+#print axioms Tidal.Tetrad.allowance
+#print axioms Tidal.Tetrad.permitted
+#print axioms Tidal.Tetrad.extract
+#print axioms Tidal.Tetrad.decoded
+#print axioms Tidal.Tetrad.simultaneous
+#print axioms Tidal.Tetrad.lower_reading
+#print axioms Tidal.Tetrad.floor
+#print axioms Tidal.Tetrad.measured_floor
+#print axioms Tidal.Tetrad.observable
+#print axioms Tidal.Tetrad.fee_iff
+#print axioms Tidal.Tetrad.margin_below
+#print axioms Tidal.Tetrad.ample
+#print axioms Tidal.Tetrad.reserve
+#print axioms Tidal.Tetrad.shift_budget
+#print axioms Tidal.Tetrad.shift_era
+#print axioms Tidal.Tetrad.fee_ratio
+#print axioms Tidal.Tetrad.price
+#print axioms Tidal.Tetrad.proportion
+#print axioms Tidal.Tetrad.guard_digit
+#print axioms Tidal.Tetrad.fee_powers
+#print axioms Tidal.Tetrad.snapshot
+#print axioms Tidal.Transport.continuous_rest
+#print axioms Tidal.Transport.gain_pos
+#print axioms Tidal.Transport.Radial.adjusted
+#print axioms Tidal.Transport.Radial.continuous_residual
+#print axioms Tidal.Tetrad.intensity_eq
+#print axioms Tidal.Tetrad.intensity_at
+#print axioms Tidal.Tetrad.Related.resolves
+#print axioms Tidal.Tetrad.Related.quiet
+#print axioms Tidal.Tetrad.shift_bound
+#print axioms Tidal.Tetrad.fast_field
+#print axioms Tidal.Tetrad.slow_field
+#print axioms Tidal.Tetrad.robust
+#print axioms Tidal.Tetrad.still_lower
+#print axioms Tidal.Tetrad.still_digits
+#print axioms Tidal.Tetrad.selector
+#print axioms Tidal.Tetrad.shoot
+#print axioms Tidal.Tetrad.pinned
+#print axioms Tidal.Tetrad.outside
+#print axioms Tidal.Tetrad.exceptional
+#print axioms Tidal.Tolerance.spread
+#print axioms Tidal.Tolerance.circle
+#print axioms Tidal.Tolerance.energy
+#print axioms Tidal.Tolerance.sizes
+#print axioms Tidal.Tolerance.reading
+#print axioms Tidal.Tolerance.fits
+#print axioms Tidal.Tolerance.phase_bounds
+#print axioms Tidal.Tolerance.fraction_floor
+#print axioms Tidal.Tetrad.share_bounds
+#print axioms Tidal.Tetrad.tolerance_band
+#print axioms Tidal.Tetrad.era_entropy
+#print axioms Tidal.Tetrad.log_era
+#print axioms Tidal.Tetrad.slow_radius
+#print axioms Tidal.Projection.data
+#print axioms Tidal.Projection.restore
+#print axioms Tidal.Projection.identify
+#print axioms Tidal.Projection.projected
+#print axioms Tidal.Projection.foot_scale
+#print axioms Tidal.Projection.foot_triad
+#print axioms Tidal.Projection.defect_scale
+#print axioms Tidal.Projection.defect_triad
+#print axioms Tidal.Projection.gaps
+#print axioms Tidal.Projection.strict
+#print axioms Tidal.Projection.balanced
+#print axioms Tidal.Projection.quiet_data
+#print axioms Tidal.Projection.quiet_image
+#print axioms Tidal.Projection.quiet
+#print axioms Tidal.Projection.polarize
+#print axioms Tidal.Projection.joint
+#print axioms Tidal.Projection.axial
+#print axioms Tidal.Projection.parameters
+#print axioms Tidal.Projection.expansion
+#print axioms Tidal.Projection.axial_cubic
+#print axioms Tidal.Projection.rapid
+#print axioms Tidal.Projection.uniform
+#print axioms Tidal.Projection.visit
+#print axioms Tidal.Projection.interval
+#print axioms Tidal.Projection.late
+#print axioms Tidal.Projection.product
+#print axioms Tidal.Projection.recovery
+#print axioms Tidal.Projection.evaluated
+#print axioms Tidal.Projection.pole
+#print axioms Tidal.Tetrad.Related.defect_eq
+#print axioms Tidal.Tetrad.pole
+#print axioms Tidal.Projection.sparse_eq
+#print axioms Tidal.Projection.shape_scale
+#print axioms Tidal.Projection.extremes
+#print axioms Tidal.Projection.central
+#print axioms Tidal.Projection.Ranked.radii
+#print axioms Tidal.Projection.Ranked.axial
+#print axioms Tidal.Projection.edge
+#print axioms Tidal.Projection.centered
+#print axioms Tidal.Projection.orient
+#print axioms Tidal.Projection.concord
+#print axioms Tidal.Projection.estimate_triad
+#print axioms Tidal.Projection.magnitude_triad
+#print axioms Tidal.Projection.Pair.between
+#print axioms Tidal.Projection.Pair.read
+#print axioms Tidal.Projection.noisy
+#print axioms Tidal.Projection.exact_record
+#print axioms Tidal.Projection.nearest
+#print axioms Tidal.Tetrad.Related.shape
+#print axioms Tidal.Tetrad.resolved
+#print axioms Tidal.Tetrad.exact_shape
+#print axioms Tidal.Tetrad.noisy_shape
+#print axioms Tidal.Tangent.nilpotent
+#print axioms Tidal.Tangent.part_shape
+#print axioms Tidal.Tangent.equality
+#print axioms Tidal.Tangent.inside
+#print axioms Tidal.Tangent.complete
+#print axioms Tidal.Tangent.sharp
+#print axioms Tidal.Tangent.transfer
+#print axioms Tidal.Tangent.extremum
+#print axioms Tidal.Tangent.envelope
+#print axioms Tidal.Tangent.quadratic
+#print axioms Tidal.Tangent.transverse
+#print axioms Tidal.Tangent.remainder
+#print axioms Tidal.Tangent.reduce
+#print axioms Tidal.Tangent.pointwise
+#print axioms Tidal.Tangent.negligible
+#print axioms Tidal.Tangent.radial_eq
+#print axioms Tidal.Tangent.optimum
+#print axioms Tidal.Tangent.radius
+#print axioms Tidal.Tangent.q_path
+#print axioms Tidal.Tangent.trial_limit
+#print axioms Tidal.Tangent.optimal
+#print axioms Tidal.Tangent.double
+#print axioms Tidal.Tangent.sample_data
+#print axioms Tidal.Tangent.formula
+#print axioms Tidal.Tangent.example_ray
+#print axioms Tidal.Tangent.classification
+#print axioms Tidal.Tangent.arbitrarily_high
+#print axioms Tidal.Tangent.missing
+#print axioms Tidal.Tangent.counterexample
+#print axioms Tidal.Isolation.bound
+#print axioms Tidal.Isolation.analytic
+#print axioms Tidal.Isolation.implicit
+#print axioms Tidal.Isolation.rescale
+#print axioms Tidal.Isolation.autonomous
+#print axioms Tidal.Isolation.extension
+#print axioms Tidal.Isolation.finite
+#print axioms Tidal.Isolation.stationary
+#print axioms Tidal.Isolation.coordinates
+#print axioms Tidal.Isolation.angle
+#print axioms Tidal.Isolation.length
+#print axioms Tidal.Isolation.fields
+#print axioms Tidal.Isolation.evaluate
+#print axioms Tidal.Isolation.signal
+#print axioms Tidal.Isolation.measured
+#print axioms Tidal.Isolation.fast_zero
+#print axioms Tidal.Isolation.bending
+#print axioms Tidal.Isolation.changes
+#print axioms Tidal.Isolation.Causal.extremes
+#print axioms Tidal.Isolation.Causal.level
+#print axioms Tidal.Isolation.extremes
+#print axioms Tidal.Isolation.crossings
+#print axioms Tidal.Isolation.contacts
+#print axioms Tidal.Isolation.labels
+#print axioms Tidal.Isolation.observers
+#print axioms Tidal.Isolation.contacts_on
+#print axioms Tidal.Isolation.visible
+#print axioms Tidal.Isolation.local_finiteness
+#print axioms Tidal.Photon.scale_mul
+#print axioms Tidal.Photon.quadratic
+#print axioms Tidal.Photon.vector_scale
+#print axioms Tidal.Photon.bright
+#print axioms Tidal.Photon.massive
+#print axioms Tidal.Photon.represent
+#print axioms Tidal.Photon.ascoli
+#print axioms Tidal.Photon.rate_limit
+#print axioms Tidal.Photon.rate
+#print axioms Tidal.Photon.runs
+#print axioms Tidal.Photon.unique
+#print axioms Tidal.Photon.recoil_scale
+#print axioms Tidal.Photon.change_bound
+#print axioms Tidal.Photon.motion_bound
+#print axioms Tidal.Photon.all_momenta
+#print axioms Tidal.Photon.lipschitz
+#print axioms Tidal.Photon.drift
+#print axioms Tidal.Photon.axial_null
+#print axioms Tidal.Photon.invariant
+#print axioms Tidal.Photon.proper
+#print axioms Tidal.Photon.massive_onto
+#print axioms Tidal.Photon.realize
+#print axioms Tidal.Photon.single
+#print axioms Tidal.Photon.propagates
+#print axioms Tidal.Photon.determined
+#print axioms Tidal.Photon.joint
+#print axioms Tidal.Photon.received
+#print axioms Tidal.Photon.onto
+#print axioms Tidal.Photon.live_iff
+#print axioms Tidal.Photon.varying
+#print axioms Tidal.Photon.positive_time
+#print axioms Tidal.Photon.positive_end
+#print axioms Tidal.Photon.triangular
+#print axioms Tidal.Photon.slice_track
+#print axioms Tidal.Photon.tube
+#print axioms Tidal.Photon.sheet_massive
+#print axioms Tidal.Photon.lift_final
+#print axioms Tidal.Photon.forward
+#print axioms Tidal.Photon.backward
+#print axioms Tidal.Photon.plane_measure
+#print axioms Tidal.Photon.area
+#print axioms Tidal.Photon.measurable
+#print axioms Tidal.Photon.assemble
+#print axioms Tidal.Photon.preserves
+#print axioms Tidal.Photon.punctured
+#print axioms Tidal.Photon.follow
+#print axioms Tidal.Photon.segment
+#print axioms Tidal.Photon.full_segment
+#print axioms Tidal.Photon.early_segment
+#print axioms Tidal.Photon.same_finish
+#print axioms Tidal.Photon.Segment.recover
+#print axioms Tidal.Photon.finite_recover
+#print axioms Tidal.Photon.terminal_recover
+#print axioms Tidal.Photon.Segment.no_cost
+#print axioms Tidal.Photon.Segment.exact
+#print axioms Tidal.Photon.one_form
+#print axioms Tidal.Photon.finite_exact
+#print axioms Tidal.Photon.terminal_exact
+#print axioms Tidal.Photon.finite_inverse
+#print axioms Tidal.Photon.terminal_inverse
+#print axioms Tidal.Photon.lifted
+#print axioms Tidal.Photon.whole
+#print axioms Tidal.Photon.smooth_family
+#print axioms Tidal.Photon.jets
+#print axioms Tidal.Photon.continuous_history
+#print axioms Tidal.Photon.right
+#print axioms Tidal.Photon.left
+#print axioms Tidal.Photon.forward_continuous
+#print axioms Tidal.Photon.inverse_continuous
+#print axioms Tidal.Photon.forward_uniform
+#print axioms Tidal.Photon.inverse_uniform
+#print axioms Tidal.Mild.wall
+#print axioms Tidal.Mild.derivative
+#print axioms Tidal.Mild.lower
+#print axioms Tidal.Mild.log_limit
+#print axioms Tidal.Mild.dissipation
+#print axioms Tidal.Mild.decreases
+#print axioms Tidal.Mild.radial_lower
+#print axioms Tidal.Mild.speed_sq
+#print axioms Tidal.Mild.quiet
+#print axioms Tidal.Mild.rest
+#print axioms Tidal.Mild.angle
+#print axioms Tidal.Memory.bounds
+#print axioms Tidal.Memory.derivative
+#print axioms Tidal.Memory.harmonic
+#print axioms Tidal.Memory.compare
+#print axioms Tidal.Memory.mixed
+#print axioms Tidal.Memory.tail_bounds
+#print axioms Tidal.Memory.dtail
+#print axioms Tidal.Memory.weighted
+#print axioms Tidal.Memory.contract
+#print axioms Tidal.Bend.frequency_sq
+#print axioms Tidal.Bend.difference
+#print axioms Tidal.Bend.harmonic_bound
+#print axioms Tidal.Bend.impulse
+#print axioms Tidal.Bend.velocities
+#print axioms Tidal.Bend.charge
+#print axioms Tidal.Bend.residual_lower
+#print axioms Tidal.Bend.charge_lower
+#print axioms Tidal.Bend.envelope_lower
+#print axioms Tidal.Bend.mass_le
+#print axioms Tidal.Bend.slope_le
+#print axioms Tidal.Bend.force_le
+#print axioms Tidal.Bend.gain
+#print axioms Tidal.Bend.near
+#print axioms Tidal.Bend.roots
+#print axioms Tidal.Bend.frequency_difference
+#print axioms Tidal.Bend.slope_ratio
+#print axioms Tidal.Bend.force_difference
+#print axioms Tidal.Bend.variation_le
+#print axioms Tidal.Bend.compare
+#print axioms Tidal.Bend.rigidity
+#print axioms Tidal.Bend.recover
+#print axioms Tidal.Photon.Shape.reduced
+#print axioms Tidal.Photon.reduced_recover
+#print axioms Tidal.Photon.rest_injective
+#print axioms Tidal.Photon.axial_injection
+#print axioms Tidal.Photon.simple
+#print axioms Tidal.Photon.two_sided
+#print axioms Tidal.Photon.bijective
+#print axioms Tidal.Photon.back_continuous
+#print axioms Tidal.Photon.back_uniform
+#print axioms Tidal.Photon.homeo_value
+#print axioms Tidal.Photon.family_value
+#print axioms Tidal.Optical.Travel.land_injective
+#print axioms Tidal.Optical.Travel.injective
+#print axioms Tidal.Optical.Travel.terminal
+#print axioms Tidal.Optical.terminal_iff
+#print axioms Tidal.Optical.Travel.scattering
+#print axioms Tidal.Periods.fence
+#print axioms Tidal.Periods.distance_of_bounded
+#print axioms Tidal.Periods.winding
+#print axioms Tidal.Periods.position_iff
+#print axioms Tidal.Periods.finiteTravel_iff
+#print axioms Tidal.Periods.geodesic_data
+#print axioms Tidal.Periods.meridian_criterion
+#print axioms Tidal.CausalMap.encode_live
+#print axioms Tidal.CausalMap.encode_scale
+#print axioms Tidal.CausalMap.left
+#print axioms Tidal.CausalMap.right
+#print axioms Tidal.CausalMap.live
+#print axioms Tidal.CausalMap.conserved
+#print axioms Tidal.CausalMap.uniform
+#print axioms Tidal.CausalMap.massive
+#print axioms Tidal.CausalMap.massive_end
+#print axioms Tidal.CausalMap.unit_time
+#print axioms Tidal.CausalMap.unit_end
+#print axioms Tidal.CausalMap.deck
+#print axioms Tidal.CausalMap.reverse_deck
+#print axioms Tidal.CausalMap.area
+#print axioms Tidal.CausalMap.punctured
+#print axioms Tidal.CausalMap.exact_null
+#print axioms Tidal.CausalMap.terminal_null
+#print axioms Tidal.CausalMap.inverse_null
+#print axioms Tidal.CausalMap.Family.homeomorphism
+#print axioms Tidal.CausalMap.Family.preserves
+#print axioms Tidal.CausalMap.Family.uniform
+#print axioms Tidal.CausalMap.Family.limits
+#print axioms Tidal.CausalMap.project_joint
+#print axioms Tidal.CausalMap.quotient
+#print axioms Tidal.CausalMap.cover
+#print axioms Tidal.CausalMap.plane
+#print axioms Tidal.CausalMap.torus
+#print axioms Tidal.CausalMap.cylinder
+#print axioms Tidal.MassShell.data_enter
+#print axioms Tidal.MassShell.enter_data
+#print axioms Tidal.MassShell.past_of_live
+#print axioms Tidal.MassShell.live_of_past
+#print axioms Tidal.MassShell.continuous_enter
+#print axioms Tidal.MassShell.smooth
+#print axioms Tidal.MassShell.positive
+#print axioms Tidal.MassShell.frame
+#print axioms Tidal.MassShell.metric
+#print axioms Tidal.MassShell.parallel
+#print axioms Tidal.MassShell.enter_scaled
+#print axioms Tidal.MassShell.derivative
+#print axioms Tidal.MassShell.last_time
+#print axioms Tidal.MassShell.scaled_flow
+#print axioms Tidal.MassShell.joint
+#print axioms Tidal.MassShell.limit
+#print axioms Tidal.MassShell.unique
+#print axioms Tidal.MassShell.launched
+#print axioms Tidal.MassShell.tend
+#print axioms Tidal.MassShell.terminal
+#print axioms Tidal.Tube.accidental
+#print axioms Tidal.Tube.laws
+#print axioms Tidal.Tube.bounded
+#print axioms Tidal.Still.vanishes
+#print axioms Tidal.Still.dw
+#print axioms Tidal.Still.dpitch
+#print axioms Tidal.Still.dslope
+#print axioms Tidal.Still.dallowance
+#print axioms Tidal.Still.dreserve
+#print axioms Tidal.Still.limit
+#print axioms Tidal.Still.tends
+#print axioms Tidal.Still.area_wave
+#print axioms Tidal.Still.squared
+#print axioms Tidal.Still.transverse
+#print axioms Tidal.Still.finite
+#print axioms Tidal.Still.speed
+#print axioms Tidal.Still.reach
+#print axioms Tidal.Still.finite_close
+#print axioms Tidal.Still.angle
+#print axioms Tidal.Still.converges
+#print axioms Tidal.Still.drag
+#print axioms Tidal.Still.mixed
+#print axioms Tidal.Still.polar_deriv
+#print axioms Tidal.Still.polar
+#print axioms Tidal.Still.amplified
+#print axioms Tidal.Still.rigid
+#print axioms Tidal.Still.distance_bound
+#print axioms Tidal.Still.distance_deriv
+#print axioms Tidal.Still.stationary
+#print axioms Tidal.Still.interior
+#print axioms Tidal.Still.unique
+#print axioms Tidal.Still.pinned
+#print axioms Tidal.Still.Lands.near
+#print axioms Tidal.Still.Tracks.compact
+#print axioms Tidal.Still.Tracks.lands
+#print axioms Tidal.Still.Tracks.tendsto
+#print axioms Tidal.Still.finite_near
+#print axioms Tidal.Still.prescribe
+#print axioms Tidal.Still.lands
+#print axioms Tidal.Still.launch_iff
+#print axioms Tidal.Still.continuous
+#print axioms Tidal.Still.uniform
+#print axioms Tidal.Still.launch_shift
+#print axioms Tidal.Still.uniform_reverse
+#print axioms Tidal.Still.range
+#print axioms Tidal.Still.proper
+#print axioms Tidal.Still.embedding
+#print axioms Tidal.Impulses.finite_law
+#print axioms Tidal.Impulses.final_periodic
+#print axioms Tidal.Impulses.read_law
+#print axioms Tidal.Impulses.accurate
+#print axioms Tidal.Impulses.bracket
+#print axioms Tidal.Impulses.interval
+#print axioms Tidal.Impulses.distribution
+#print axioms Tidal.Impulses.law
+#print axioms Tidal.Impulses.periodic
+#print axioms Tidal.Impulses.null
+#print axioms Tidal.Impulses.generic
+#print axioms Tidal.Impulses.cylinder_law
+#print axioms Tidal.Impulses.full
+#print axioms Tidal.Still.slow
+#print axioms Tidal.AtRest.conjugate
+#print axioms Tidal.AtRest.embedding
+#print axioms Tidal.AtRest.reverse
+#print axioms Tidal.AtRest.backward
+#print axioms Tidal.AtRest.forward
+#print axioms Tidal.AtRest.range
+#print axioms Tidal.AtRest.specification
+#print axioms Tidal.AtRest.actual
+#print axioms Tidal.AtRest.arrives
+#print axioms Tidal.AtRest.pinned
+#print axioms Tidal.AtRest.period
+#print axioms Tidal.AtRest.closed
+#print axioms Tidal.AtRest.cylinder_range
+#print axioms Tidal.AtRest.slow
+#print axioms Tidal.AtRest.cyclic
+#print axioms Tidal.AtRest.connections
+#print axioms Tidal.AtRest.relation
+#print axioms Tidal.AtRest.controls
+#print axioms Tidal.AtRest.settles
+#print axioms Tidal.AtRest.drift
+#print axioms Tidal.AtRest.continuity
+#print axioms Tidal.AtRest.undo
+#print axioms Tidal.AtRest.inverse_eq
+#print axioms Tidal.AtRest.uniform_forward
+#print axioms Tidal.AtRest.uniform_inverse
+#print axioms Tidal.AtRest.initial_embedding
+#print axioms Tidal.AtRest.zero_section
+#print axioms Tidal.AtRest.uniqueness
+#print axioms Tidal.AtRest.back
+#print axioms Tidal.AtRest.first
+#print axioms Tidal.AtRest.last
+#print axioms Tidal.AtRest.restore_eq
+#print axioms Tidal.AtRest.torus
+#print axioms Tidal.AtRest.characterize
+#print axioms Tidal.Returns.virial_from
+#print axioms Tidal.Returns.decay
+#print axioms Tidal.Returns.continuous_decay
+#print axioms Tidal.Returns.compact_decay
+#print axioms Tidal.Passage.length_at_peak
+#print axioms Tidal.Passage.curvature_gap
+#print axioms Tidal.Passage.equator
+#print axioms Tidal.Passage.recover_amplitude
+#print axioms Tidal.Passage.amplitude_rate
+#print axioms Tidal.Passage.normalized_scale
+#print axioms Tidal.Passage.repeated_eq
+#print axioms Tidal.Passage.projected
+#print axioms Tidal.Passage.magnetic_row
+#print axioms Tidal.Passage.amplitude_tensor
+#print axioms Tidal.Passage.from_matrices
+#print axioms Tidal.Replica.at_peak
+#print axioms Tidal.Replica.Reference.amp_rate
+#print axioms Tidal.Replica.recover
+#print axioms Tidal.Replica.Copy.instantaneous
+#print axioms Tidal.Passage.Peak.electric_check
+#print axioms Tidal.Passage.Peak.agreement
+#print axioms Tidal.Passage.agreement
+#print axioms Tidal.Replica.Normal.agreement
+#print axioms Tidal.Uniqueness.horizon_bound
+#print axioms Tidal.Still.same
+#print axioms Tidal.Mild.velocity_bound
+#print axioms Tidal.Uniqueness.red_lower
+#print axioms Tidal.Uniqueness.chord_factor
+#print axioms Tidal.Scattering.mean_bounds
+#print axioms Tidal.Scattering.dmean
+#print axioms Tidal.Scattering.mean_zero
+#print axioms Tidal.Scattering.FinalGauge.wave_bound
+#print axioms Tidal.Scattering.FinalGauge.mean_identity
+#print axioms Tidal.Scattering.FinalGauge.identity
+#print axioms Tidal.Scattering.FinalGauge.relative
+#print axioms Tidal.Memory.value
+#print axioms Tidal.Quadrature.World.factorized
+#print axioms Tidal.Quadrature.World.conserved
+#print axioms Tidal.Quadrature.World.propagation
+#print axioms Tidal.Quadrature.Solution.residual
+#print axioms Tidal.Conservation.shear_rate
+#print axioms Tidal.Conservation.polarizations
+#print axioms Tidal.Geometry.Model.logarithms
+#print axioms Tidal.Geometry.Model.Tw
+#print axioms Tidal.Geometry.Model.Ty
+#print axioms Tidal.Geometry.Model.Tu
+#print axioms Tidal.Geometry.Model.Tz
+#print axioms Tidal.Turn.Orbit.drift
+#print axioms Tidal.Turn.Orbit.pos_later
+#print axioms Tidal.Turn.Orbit.zero_later
+#print axioms Tidal.Kinetic.Critical.nonneg
+#print axioms Tidal.Kinetic.Critical.excess
+#print axioms Tidal.Turn.Orbit.amplification
+#print axioms Tidal.Turn.Orbit.amplitude
+#print axioms Tidal.Mild.span_rate
+#print axioms Tidal.Mild.divergent
+#print axioms Tidal.Mild.width
+#print axioms Tidal.Mild.Large.reserve
+#print axioms Tidal.Mild.trade
+#print axioms Tidal.Mild.Large.kinetic
+#print axioms Tidal.Mild.potential
+#print axioms Tidal.Mild.nonnegative
+#print axioms Tidal.Mild.virial_bounds
+#print axioms Tidal.Mild.compare
+#print axioms Tidal.Mild.growth
+#print axioms Tidal.Mild.polynomial
+#print axioms Tidal.Returns.continued
+#print axioms Tidal.Returns.chart_amp
+#print axioms Tidal.Returns.entry_open
+#print axioms Tidal.Returns.enter
+#print axioms Tidal.Returns.compact_envelope
+#print axioms Tidal.Returns.two_sided
+#print axioms Tidal.Invariant.stretched
+#print axioms Tidal.Invariant.timed
+#print axioms Tidal.Pilot.Form.project
+#print axioms Tidal.Pilot.Form.euclidean
+#print axioms Tidal.Returns.chart_record
+#print axioms Tidal.Returns.Given.initial
+#print axioms Tidal.Returns.Given.unique
+#print axioms Tidal.Returns.solve
+#print axioms Tidal.Returns.active_iff
+#print axioms Tidal.Returns.Given.behavior
+#print axioms Tidal.Returns.Sample.law
+#print axioms Tidal.Returns.extract_record
+#print axioms Tidal.Returns.constant_record
+#print axioms Tidal.Returns.Given.start
+#print axioms Tidal.Returns.along
+#print axioms Tidal.Returns.through_time
+#print axioms Tidal.Returns.Initial.reconstruct
+#print axioms Tidal.Returns.Initial.deriv
+#print axioms Tidal.Returns.Evolves.smooth
+#print axioms Tidal.Returns.Evolves.unique
+#print axioms Tidal.Returns.entire_axis
+#print axioms Tidal.Returns.Given.axis
+#print axioms Tidal.Returns.one_pole
+#print axioms Tidal.Invariant.factor_le
+#print axioms Tidal.Invariant.cube
+#print axioms Tidal.Invariant.geometry
+#print axioms Tidal.Invariant.high
+#print axioms Tidal.Invariant.absolute
+#print axioms Tidal.Invariant.family
+#print axioms Tidal.Invariant.on_slice
+#print axioms Tidal.Invariant.compact
+#print axioms Tidal.Pilot.Form.geobound
+#print axioms Tidal.Pilot.Flight.geobound
+#print axioms Tidal.Kinetic.critical
+#print axioms Tidal.Kinetic.ode
+#print axioms Tidal.Kinetic.Critical.bounds
+#print axioms Tidal.Kinetic.Critical.range
+#print axioms Tidal.Kinetic.Critical.weight
+#print axioms Tidal.Kinetic.chain_bound
+#print axioms Tidal.Kinetic.support
+#print axioms Tidal.Kinetic.Critical.change
+#print axioms Tidal.Kinetic.Critical.share
+#print axioms Tidal.Kinetic.Critical.growth
+#print axioms Tidal.Kinetic.trial
+#print axioms Tidal.Kinetic.Trial.harmonic
+#print axioms Tidal.Kinetic.Trial.upper
+#print axioms Tidal.Kinetic.Critical.oscillation
+#print axioms Tidal.Kinetic.Critical.counter
+#print axioms Tidal.Kinetic.Critical.sharp
+#print axioms Tidal.Kinetic.optimal
+#print axioms Tidal.Kinetic.Critical.minimum
+#print axioms Tidal.Kinetic.sharp
+#print axioms Tidal.Returns.integral
+#print axioms Tidal.Returns.prices
+#print axioms Tidal.Returns.Initial.measured
+#print axioms Tidal.Returns.Change.scales
+#print axioms Tidal.Returns.Change.work
+#print axioms Tidal.Returns.violation
+#print axioms Tidal.Returns.short_counter
+#print axioms Tidal.Returns.optimal_fraction
+#print axioms Tidal.Semicircle.slopes
+#print axioms Tidal.Semicircle.monotone
+#print axioms Tidal.Semicircle.variation
+#print axioms Tidal.Semicircle.cost
+#print axioms Tidal.Semicircle.at_zero
+#print axioms Tidal.Semicircle.Sector.spectrum
+#print axioms Tidal.Semicircle.Sector.clock
+#print axioms Tidal.Semicircle.principal
+#print axioms Tidal.Semicircle.change
+#print axioms Tidal.Semicircle.measured
+#print axioms Tidal.Semicircle.Sector.sample
+#print axioms Tidal.Semicircle.quadratic
+#print axioms Tidal.Semicircle.rotated
+#print axioms Tidal.Semicircle.model_light
+#print axioms Tidal.Semicircle.model_rate
+#print axioms Tidal.Semicircle.uniform
+#print axioms Tidal.Semicircle.width
+#print axioms Tidal.Semicircle.quarter
+#print axioms Tidal.Semicircle.central
+#print axioms Tidal.Semicircle.Sharp.physical
+#print axioms Tidal.Snapshot.chosen
+#print axioms Tidal.Snapshot.Fits.product
+#print axioms Tidal.Snapshot.Fits.nonzero
+#print axioms Tidal.Snapshot.Fits.recover
+#print axioms Tidal.Snapshot.Fits.exact_data
+#print axioms Tidal.Snapshot.Exposure.polar
+#print axioms Tidal.Snapshot.Exposure.fit
+#print axioms Tidal.Snapshot.Exposure.read
+#print axioms Tidal.Snapshot.height
+#print axioms Tidal.Snapshot.angles
+#print axioms Tidal.Snapshot.area
+#print axioms Tidal.Snapshot.strength
+#print axioms Tidal.Snapshot.move
+#print axioms Tidal.Snapshot.record
+#print axioms Tidal.Snapshot.polar_data
+#print axioms Tidal.Snapshot.reconstruct
+#print axioms Tidal.Snapshot.rigidity
+#print axioms Tidal.Snapshot.unique
+#print axioms Tidal.Snapshot.unit
+#print axioms Tidal.Snapshot.bearing
+#print axioms Tidal.Snapshot.clock
+#print axioms Tidal.Snapshot.slice
+#print axioms Tidal.Snapshot.full_turn
+#print axioms Tidal.Snapshot.event
+#print axioms Tidal.Snapshot.onto
+#print axioms Tidal.Snapshot.separation
+#print axioms Tidal.Snapshot.Fits.denominator
+#print axioms Tidal.Snapshot.factor
+#print axioms Tidal.Snapshot.smooth_rotation
+#print axioms Tidal.Snapshot.observed
+#print axioms Tidal.Snapshot.invertible
+#print axioms Tidal.Snapshot.shape
+#print axioms Tidal.Snapshot.accuracy
+#print axioms Tidal.Radial.chart_record
+#print axioms Tidal.Radial.realizes_iff
+#print axioms Tidal.Radial.active
+#print axioms Tidal.Radial.wellposed
+#print axioms Tidal.Radial.history
+#print axioms Tidal.Radial.Realizes.history
+#print axioms Tidal.Radial.one_reading
+#print axioms Tidal.Radial.continuous
+#print axioms Tidal.Radial.compact
+#print axioms Tidal.Radial.existence
+#print axioms Tidal.Radial.laws
+#print axioms Tidal.Radial.population
+#print axioms Tidal.Radial.zeros
+#print axioms Tidal.Hodge.pairs
+#print axioms Tidal.Hodge.reduce
+#print axioms Tidal.Hodge.orientation
+#print axioms Tidal.Hodge.flip
+#print axioms Tidal.Hodge.swap
+#print axioms Tidal.Hodge.reverse
+#print axioms Tidal.Hodge.dual_value
+#print axioms Tidal.Hodge.blocks
+#print axioms Tidal.Hodge.Represents.hodge
+#print axioms Tidal.Hodge.Represents.inner
+#print axioms Tidal.Hodge.Represents.contractions
+#print axioms Tidal.Hodge.alternating
+#print axioms Tidal.Hodge.entries
+#print axioms Tidal.Hodge.quadratic
+#print axioms Tidal.SliceRank.squares
+#print axioms Tidal.SliceRank.radial_pos
+#print axioms Tidal.SliceRank.angular_pos
+#print axioms Tidal.SliceRank.witness
+#print axioms Tidal.SliceRank.Cubic.bound
+#print axioms Tidal.SliceRank.rates
+#print axioms Tidal.SliceRank.temporal
+#print axioms Tidal.SliceRank.spatial_deriv
+#print axioms Tidal.SliceRank.jacobian
+#print axioms Tidal.SliceRank.selected
+#print axioms Tidal.SliceRank.exceptions
+#print axioms Tidal.SliceRank.cylinder
+#print axioms Tidal.SliceRank.physical
+#print axioms Tidal.SliceRank.patch
+#print axioms Tidal.ClockLimit.positions
+#print axioms Tidal.ClockLimit.readings
+#print axioms Tidal.ClockLimit.normal
+#print axioms Tidal.ClockLimit.flight
+#print axioms Tidal.ClockLimit.regular
+#print axioms Tidal.ClockLimit.match_time
+#print axioms Tidal.ClockLimit.records
+#print axioms Tidal.ClockLimit.bound
+#print axioms Tidal.ClockLimit.crossing
+#print axioms Tidal.ClockLimit.radial
+#print axioms Tidal.ClockLimit.homogeneous
+#print axioms Tidal.ClockLimit.clocks
+#print axioms Tidal.ClockLimit.stable
+#print axioms Tidal.ClockLimit.box
+#print axioms Tidal.ClockLimit.controls
+#print axioms Tidal.ClockLimit.initial
+#print axioms Tidal.ClockLimit.enclosed
+#print axioms Tidal.ClockLimit.variation
+#print axioms Tidal.ClockLimit.short
+#print axioms Tidal.ClockLimit.vanishing
+#print axioms Tidal.ClockLimit.all_launches
+#print axioms Tidal.ClockLimit.comoving
+#print axioms Tidal.ClockLimit.observation
+#print axioms Tidal.KasnerChart.reciprocal
+#print axioms Tidal.KasnerChart.onto
+#print axioms Tidal.KasnerChart.clock
+#print axioms Tidal.KasnerChart.connections
+#print axioms Tidal.KasnerChart.decomposition
+#print axioms Tidal.KasnerChart.weights
+#print axioms Tidal.KasnerChart.deck
+#print axioms Tidal.KasnerChart.smooth_inverse
+#print axioms Tidal.KasnerChart.differential
+#print axioms Tidal.KasnerChart.pullback
+#print axioms Tidal.KasnerChart.complete
+#print axioms Tidal.Hodge.transport
+#print axioms Tidal.Hodge.commutes
+#print axioms Tidal.Hodge.killing
+#print axioms Tidal.Hodge.normal_area
+#print axioms Tidal.Hodge.transverse
+#print axioms Tidal.Hodge.component
+#print axioms Tidal.Hodge.oriented
+#print axioms Tidal.Hodge.exterior
+#print axioms Tidal.Hodge.rate
+#print axioms Tidal.Arrivals.neighborhoods
+#print axioms Tidal.Universal.losses
+#print axioms Tidal.Universal.audience
+#print axioms Tidal.Universal.Family.realize
+#print axioms Tidal.Universal.Audience.reach
+#print axioms Tidal.Universal.Selects.roster
+#print axioms Tidal.Universal.Selects.pieces
+#print axioms Tidal.Universal.Audience.dense
+#print axioms Tidal.Universal.Selects.countable
+#print axioms Tidal.Universal.replace
+#print axioms Tidal.Universal.restore
+#print axioms Tidal.Universal.see
+#print axioms Tidal.Universal.Family.alternative
+#print axioms Tidal.Universal.windows
+#print axioms Tidal.Universal.digit_range
+#print axioms Tidal.Universal.programme
+#print axioms Tidal.Universal.blocks
+#print axioms Tidal.Universal.approximate_digit
+#print axioms Tidal.Universal.rich
+#print axioms Tidal.Universal.Family.both
+#print axioms Tidal.Universal.Rich.large
+#print axioms Tidal.Universal.null
+#print axioms Tidal.Universal.Family.residual_set
+#print axioms Tidal.Realize.real_deriv
+#print axioms Tidal.Realize.all_orders
+#print axioms Tidal.Realize.Solved.jet_radius
+#print axioms Tidal.Realize.Solved.analytic_result
+#print axioms Tidal.Realize.analytic_prescription
+#print axioms Tidal.Gauge.special_eq
+#print axioms Tidal.Gauge.eigen_map
+#print axioms Tidal.Spectral.calibration
+#print axioms Tidal.Taub.Transition.decreasing
+#print axioms Tidal.Taub.Transition.tests
+#print axioms Tidal.Spectral.Sorted.ratios
+#print axioms Tidal.Pencil.denom
+#print axioms Tidal.Pencil.real
+#print axioms Tidal.Passage.magnetic_formula
+#print axioms Tidal.Geometry.Model.area
+#print axioms Tidal.Geometry.Model.light
+#print axioms Tidal.Dual.hyperboloid
+#print axioms Tidal.Dual.pullback
+#print axioms Tidal.Turn.Orbit.dT
+#print axioms Tidal.Turn.Orbit.constraint
+#print axioms Tidal.Turn.State.radial
+#print axioms Tidal.Turn.Orbit.dh
+#print axioms Tidal.Turn.Orbit.de
+#print axioms Tidal.Frame.angle_unit
+#print axioms Tidal.Meridian.dh
+#print axioms Tidal.Meridian.dz
+#print axioms Tidal.Turn.Orbit.Crossing.turn
+#print axioms Tidal.Turn.Orbit.damp
+#print axioms Tidal.Turn.Orbit.dV
+#print axioms Tidal.Turn.Orbit.simple
+#print axioms Tidal.Turn.phase_eq
+#print axioms Tidal.Turn.Orbit.amp_eq
+#print axioms Tidal.Turn.Orbit.Crossing.bound
+#print axioms Tidal.Turn.impulse
+#print axioms Tidal.Turn.arc_estimate
+#print axioms Tidal.Turn.scalar_change
+#print axioms Tidal.Turn.recover
+#print axioms Tidal.Turn.shape_inverse
+#print axioms Tidal.Turn.phase_bound
+#print axioms Tidal.Turn.impulse_bound
+#print axioms Tidal.Turn.identity
+#print axioms Tidal.Turn.scalar_deriv
+#print axioms Tidal.Shadow.gain_eq
+#print axioms Tidal.Shadow.energy_step
+#print axioms Tidal.Turn.characteristic
+#print axioms Tidal.Surge.speed_upper
+#print axioms Tidal.Tides.physical_eq
+#print axioms Tidal.Rigidity.trace_quad
+#print axioms Tidal.Replica.Copy.pseudoscalar
+#print axioms Tidal.Taub.Profile.volume
+#print axioms Tidal.Taub.Profile.frame
+#print axioms Tidal.Shadow.Regular.era_clock
+#print axioms Tidal.Transverse.Strong.lipschitz
+#print axioms Tidal.Transverse.Window.local_estimate
+#print axioms Tidal.Transverse.Window.close
+#print axioms Tidal.Transverse.near_step
+#print axioms Tidal.Transverse.Strong.step
+#print axioms Tidal.WordEnergy.cylinder
+#print axioms Tidal.Entropy.typical
+#print axioms Tidal.Timing.limit
+#print axioms Tidal.Taub.Transition.falling
+#print axioms Tidal.Sharp.transverse
+#print axioms Tidal.Sharp.sharp_position
+#print axioms Tidal.Sharp.sharp_ratio
+#print axioms Tidal.Sharp.combined
+#print axioms Tidal.Cutoff.log_scale
+#print axioms Tidal.Duration.bound
+#print axioms Tidal.Duration.lower_time
+#print axioms Tidal.Pilot.Form.sq
+#print axioms Tidal.Still.rest
+#print axioms Tidal.Still.compare
+#print axioms Tidal.Principal.projector
+#print axioms Tidal.Principal.weights
+#print axioms Tidal.Principal.gain_eq
+#print axioms Tidal.Instant.decompose
+#print axioms Tidal.Instant.strict
+#print axioms Tidal.Precision.geodesic
+#print axioms Tidal.Guard.protects
+#print axioms Tidal.Letter.Span.read_ratio
+#print axioms Tidal.Balance.threshold_top
+#print axioms Tidal.Balance.pool_lower
+#print axioms Tidal.Balance.series_lower
+#print axioms Tidal.Balance.density
+#print axioms Tidal.Balance.first_edge
+#print axioms Tidal.Balance.high_edge
+#print axioms Tidal.Balance.low_edge
+#print axioms Tidal.Balance.Bundle.room_bound
+#print axioms Tidal.Balance.small_density
+#print axioms Tidal.Balance.clip_lower
+#print axioms Tidal.Balance.lower_side
+#print axioms Tidal.Balance.upper_side
+#print axioms Tidal.Balance.Bundle.cap
+#print axioms Tidal.Ranks.excursion_prob
+#print axioms Tidal.Ranks.cubic
+#print axioms Tidal.Scattering.FinalGauge.wave_support
+#print axioms Tidal.Scattering.FinalGauge.wave_square
+#print axioms Tidal.Scattering.coupled
+#print axioms Tidal.Scattering.impulse
+#print axioms Tidal.Scattering.FinalGauge.local_error
+#print axioms Tidal.Scattering.correction
+#print axioms Tidal.ImpulseLimit.current
+#print axioms Tidal.ImpulseLimit.uniform
+#print axioms Tidal.ImpulseLimit.drive_normal
+#print axioms Tidal.ImpulseLimit.error
+#print axioms Tidal.ImpulseLimit.decreasing
+#print axioms Tidal.ImpulseLimit.approximation
+#print axioms Tidal.ImpulseLimit.observes
+#print axioms Tidal.ImpulseLimit.identifies
+#print axioms Tidal.ImpulseLimit.stability
+#print axioms Tidal.ImpulseLimit.physical

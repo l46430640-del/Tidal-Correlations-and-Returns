@@ -1,4 +1,4 @@
-import Tidal.Scattering.Impulse
+import Tidal.Scattering.Mean
 
 open Set Filter Topology Real
 namespace Tidal.Scattering
@@ -38,21 +38,47 @@ variable (g : FinalGauge o c)
 
 def first (x : ℝ) := g.dc+g.wave*cos x
 
+/-- A quadratic comparison for the tail of the first connection.
+The auxiliary real parameter can be chosen after the comparison. -/
+theorem wave_support (ht : o.a ≤ t) (a : ℝ) :
+    2*a*(waveA o t-g.wave) ≤ (4+a^2)*o.n t^2+2*o.φ t := by
+  rw [mul_sub]
+  refine (le_abs_self _).trans (future_bound (g := fun u =>
+    (4+a^2)*o.n u^2+2*o.φ u) (g.wave_end.const_mul (2*a)) ?_ ?_)
+  · filter_upwards [eventually_ge_atTop o.a] with u hu
+    have := o.φpos hu
+    positivity
+  intro u hu
+  have hv := ht.trans hu
+  have hq := o.flow _ hv
+  refine ⟨_,_,(dwave hv).const_mul (2*a),((hq.hn.pow 2).const_mul (4+a^2)).add
+    (hq.hφ.const_mul 2),?_⟩
+  have hh := o.constraint hv
+  unfold Orbit.e Orbit.h at hh
+  have hp := o.φpos hv
+  rw [abs_le]
+  constructor <;> apply le_of_mul_le_mul_left _ (o.npos hv)
+  · linarith only [congrArg (· * o.φ u) hh, mul_nonneg (sq_nonneg (a*o.n u+o.p u)) hp.le,
+      mul_nonneg (sq_nonneg (o.j u)) hp.le,sq_nonneg (o.φ u)]
+  · linarith only [congrArg (· * o.φ u) hh, mul_nonneg (sq_nonneg (a*o.n u-o.p u)) hp.le,
+      mul_nonneg (sq_nonneg (o.j u)) hp.le,sq_nonneg (o.φ u)]
+
+theorem wave_square (ht : o.a ≤ t) :
+    (waveA o t-g.wave)^2 ≤ o.n t^2*(4*o.n t^2+2*o.φ t) := by
+  have h := g.wave_support ht ((waveA o t-g.wave)/o.n t^2)
+  have hn := o.npos ht
+  field_simp at h
+  linarith only [h]
+
+theorem wave_bound (ht : o.a ≤ t) :
+    |waveA o t-g.wave| ≤ impulseMean o t/2 := by
+  rw [← sq_le_sq₀ (abs_nonneg _) (half_pos (mean_pos ht)).le,sq_abs]
+  unfold impulseMean
+  linarith only [g.wave_square ht,sq_nonneg (o.φ t)]
+
 theorem wave_le (ht : o.a ≤ t) :
     |waveA o t-g.wave| ≤ 2*o.n t*o.h t := by
-  have hn := ((lapse_limit o).const_mul 2).mul_const (o.h t)
-  rw [mul_zero,zero_mul] at hn
-  have he : ∀ u ≥ t, |waveA o t-waveA o u| ≤ 2*o.n t*o.h t-2*o.n u*o.h t := by
-    intro u hu
-    apply variation (g := fun v => 2*o.n v*o.h t) hu
-    intro v hv
-    have hs := ht.trans hv.1
-    refine ⟨_,_,dwave hs,(((o.flow _ hs).hn).const_mul 2).mul_const (o.h t),?_⟩
-    rw [abs_mul,abs_of_pos (o.φpos hs)]
-    linarith only [mul_le_mul_of_nonneg_right
-      ((o.p_lt hs).le.trans (o.h_le ht hv.1)) (o.φpos hs).le]
-  simpa using le_of_tendsto_of_tendsto (tendsto_const_nhds.sub g.wave_end).abs
-    (tendsto_const_nhds.sub hn) ((eventually_ge_atTop t).mono he)
+  linarith only [g.wave_bound ht,(mean_bounds ht).2]
 
 theorem tends (x : ℝ → ℝ) :
     Tendsto (fun t => A₁ o c t (x t)-g.first (x t)) atTop (𝓝 0) := by

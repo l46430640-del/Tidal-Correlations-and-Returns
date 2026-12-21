@@ -26,6 +26,22 @@ theorem ExactPrice.costs (h : N.ExactPrice w α z) (hR : 1 < R) :
   obtain ⟨hf,hi,hb,ha,hp⟩ := h R hR
   simp only [cost,localCost,blindCost,archiveCost,hf,hi,hb,ha,hp,csInf_Ioi,and_self,implies_true]
 
+theorem Equivalent.exactPrice (he : N.Equivalent) (hα : 0 ≤ α)
+    (lo' : ∀ R, 1 < R → N.feasible R w α ⊆ Ioi z)
+    (hi' : ∀ R, 1 < R → Ioi z ⊆ N.independent R w α) : N.ExactPrice w α z := by
+  intro R hR
+  let I := Ioi z
+  have lo := lo' R hR
+  have hi := hi' R hR
+  obtain ⟨hf,hs⟩ := he R hR w α hα
+  have ha' (info : ℝ → ℝ) : N.archived R w info α ⊆ I :=
+    disclose.trans (hf ▸ lo)
+  have hb : N.blind R w α ⊆ I := to_archive.trans (ha' id)
+  have eq := lo.antisymm (hi.trans (independent_subset hR))
+  exact ⟨eq,(to_blind.trans hb).antisymm hi,hb.antisymm (hi.trans to_blind),
+    fun info => (ha' info).antisymm (hi.trans (to_blind.trans to_archive)),
+    fun r t => (hs r t).symm.trans eq⟩
+
 /-- The order ambiguity gives exactly one half for the empty word. -/
 def cutoff (j : ℕ) : ℝ := if j = 0 then 1/2 else 249/500*peak j
 
@@ -45,12 +61,10 @@ def Steps (N : Assembly δ d C σ u S) :=
 theorem Aligned.steps (h : N.Aligned v) (hg : N.Guessing) (he : N.Equivalent)
     (hl : N.Obstruction)
     (hd : N.ExactLoss) (hp : 0 < volume S) : N.Steps := by
-  intro j α ha w R hR
+  intro j α ha w
   have hα := (mul_pos (by norm_num : (0:ℝ) < 4/5) (peak_pos (j+1))).trans_le ha.1
-  obtain ⟨hf,hs⟩ := he R hR w α hα.le
-  let I := Ioi (2*((w:ℝ)+j+1))
-  have lo : N.feasible R w α ⊆ I := by
-    intro c hc
+  apply he.exactPrice hα.le
+  · intro R hR c hc
     have ht := ha.2
     rw [cutoff] at ht
     change 2*((w:ℝ)+j+1) < c
@@ -59,18 +73,10 @@ theorem Aligned.steps (h : N.Aligned v) (hg : N.Guessing) (he : N.Equivalent)
       rw [hj,Nat.cast_zero,add_zero]
       exact h.strict hl hp hR ⟨hα,ht⟩ hc
     exact h.surcharge hd hp hR ⟨hα,ht⟩ hc
-  have hi : I ⊆ N.independent R w α := by
-    intro c hc
-    apply h.guess hg hR (Nat.succ_pos j) ha.1
-    rw [Nat.cast_succ,← add_assoc]
-    exact hc
-  have ha' (info : ℝ → ℝ) : N.archived R w info α ⊆ I :=
-    disclose.trans (hf ▸ lo)
-  have hb : N.blind R w α ⊆ I := to_archive.trans (ha' id)
-  have eq := lo.antisymm (hi.trans (independent_subset hR))
-  exact ⟨eq,(to_blind.trans hb).antisymm hi,hb.antisymm (hi.trans to_blind),
-    fun info => (ha' info).antisymm (hi.trans (to_blind.trans to_archive)),
-    fun r t => (hs r t).symm.trans eq⟩
+  intro R hR c hc
+  apply h.guess hg hR (Nat.succ_pos j) ha.1
+  rw [Nat.cast_succ,← add_assoc]
+  exact hc
 
 theorem Steps.interval (h : N.Steps) (j : ℕ) :
     ∃ a b : ℝ, 0 < a ∧ a < b ∧ b ≤ 1/2 ∧

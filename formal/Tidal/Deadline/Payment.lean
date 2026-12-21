@@ -82,42 +82,72 @@ private theorem split_bill {g : ℕ} (he : g ≤ gap x y) (hB : 0 < B) (hx : Poi
 
 /-- Only ones strictly before the final matched one can cost a full
 charge. A bounded pair at the split costs a fixed amount instead. -/
-theorem pay_to {g : ℕ} (he : g ≤ gap x y) (hz : z ∈ ({x,y} : Set ℝ)) (hB : 0 < B) (hx : Point z)
+def Allowed (x y : ℝ) (g k : ℕ) (D : ℝ) :=
+  let q := Spelling.tally (fun i => letter x (splitAt x y+1+i)) (g-(splitAt x y+1))
+  q ≤ k ∨ q ≤ k+1 ∧ ∀ z ∈ ({x,y} : Set ℝ), (digit z (splitAt x y):ℝ)+1 ≤ 10^9*exp D
+
+theorem allowed_of_due {g : ℕ} {D : ℝ} (hd : 0 ≤ D) (hk : Spelling.dueOnes x y g < k+1) :
+    Allowed x y g k D := by
+  unfold Spelling.dueOnes at hk
+  dsimp only [Allowed]
+  split at hk
+  · rename_i h
+    refine .inr ⟨by omega,fun z hz => ?_⟩
+    have he : digit z (splitAt x y) < 1000000000 := by
+      rcases (show z = x ∨ z = y by simpa using hz) with rfl|rfl
+      · exact h.1
+      exact h.2
+    have hu : (digit z (splitAt x y):ℝ)+1 ≤ 1000000000 := by exact_mod_cast he
+    linarith only [hu,one_le_exp_iff.mpr hd]
+  exact .inl (by omega)
+
+private theorem permitted {D : ℝ} {t : ℝ} (hd : 0 ≤ D)
+    (ht : (digit t 0:ℝ)+1 ≤ 10^9*exp D) : Budget.fee B t ≤ overhead + D := by
+  have he : 0 < 48*Watch.d t := by linarith [Watch.d_pos t]
+  unfold Budget.fee
+  split
+  · exact add_nonneg overhead_nonneg hd
+  apply (min_le_right ..).trans
+  rw [log_le_iff_le_exp he,exp_add,overhead,exp_log (by norm_num)]
+  unfold Watch.d
+  linarith only [ht]
+
+theorem pay_with {g : ℕ} {D : ℝ} (hd : 0 ≤ D) (he : g ≤ gap x y) (hz : z ∈ ({x,y} : Set ℝ)) (hB : 0 < B) (hx : Point z)
     (ha : a+w = splitAt x y) (hl : g ≤ splitAt x y + L)
-    (hk : Spelling.dueOnes x y g < k+1) (hn : splitAt x y ≤ n) (hg : n < g)
+    (hk : Allowed x y g k D) (hn : splitAt x y ≤ n) (hg : n < g)
     (hb : n = splitAt x y ∨ letter x n = true) :
     spend B (gaussMap^[a] z) (n-a) + surcharge L ≤
-      (↑(w+k):ℝ)*B + extraFee L := by
+      (↑(w+k):ℝ)*B + extraFee L + D := by
   have ht := mul_nonneg (log_nonneg (by norm_num : (1:ℝ) ≤ 96)) (Nat.cast_nonneg (α := ℝ) L)
-  rw [extraFee,← add_assoc]
+  rw [add_right_comm _ (extraFee L) D,extraFee,← add_assoc]
   apply add_le_add_left
   rcases hn.eq_or_lt with he|hn
   · rw [← he,← ha,Nat.add_sub_cancel_left]
     push_cast
-    linarith only [ht,overhead_nonneg,flat B (gaussMap^[a] z) w hB,
+    linarith only [ht,hd,overhead_nonneg,flat B (gaussMap^[a] z) w hB,
       mul_nonneg (Nat.cast_nonneg (α := ℝ) k) hB.le]
   have hs := split_bill he hB hx hz ha hn hg (hb.resolve_left hn.ne')
   let q := Spelling.tally (fun i => letter x (splitAt x y+1+i)) (g-(splitAt x y+1))
   have hh : bill B (fun i => letter x (splitAt x y+1+i)) (g-(splitAt x y+1)) ≤
       B*q + log 96*L := (Budget.bill_tally ..).trans (add_le_add_right
         (mul_le_mul_of_nonneg_left (Nat.cast_le.mpr (by omega)) (log_nonneg (by norm_num))) _)
-  unfold Spelling.dueOnes at hk
   push_cast
-  split at hk
-  · rename_i hdigit
-    have hq : (q:ℝ) ≤ k+1 := by exact_mod_cast (show q ≤ k+1 by unfold q; omega)
-    have hd : digit (gaussMap^[splitAt x y] z) 0 < 1000000000 := by
-      change digit z (splitAt x y) < 1000000000
-      rcases (show z = x ∨ z = y by simpa using hz) with rfl|rfl
-      · exact hdigit.1
-      exact hdigit.2
-    have hfee : Budget.fee B (gaussMap^[splitAt x y] z) ≤ overhead := by
-      simpa only [overhead,Nat.cast_ofNat,show (10:ℝ)^9 = 1000000000 by norm_num] using
-        Budget.fee_bounded B hd
-    linarith only [hs,hh,hfee,mul_le_mul_of_nonneg_left hq hB.le]
-  have hq : (q:ℝ) ≤ k := by exact_mod_cast (show q ≤ k by unfold q; omega)
-  linarith only [hs,hh,(Budget.fee_range hB (gaussMap^[splitAt x y] z)).2,
-    overhead_nonneg,mul_le_mul_of_nonneg_left hq hB.le]
+  change q ≤ k ∨ _ at hk
+  rcases hk with hk|⟨hk,hh'⟩
+  · linarith only [hs,hh,(Budget.fee_range hB (gaussMap^[splitAt x y] z)).2,hd,
+      overhead_nonneg,mul_le_mul_of_nonneg_left (Nat.cast_le.mpr hk) hB.le]
+  have hq : (q:ℝ) ≤ k+1 := by exact_mod_cast hk
+  have hfee : Budget.fee B (gaussMap^[splitAt x y] z) ≤ overhead+D :=
+    permitted hd (hh' _ hz)
+  linarith only [hs,hh,hfee,mul_le_mul_of_nonneg_left hq hB.le]
+
+theorem pay_to {g : ℕ} (he : g ≤ gap x y) (hz : z ∈ ({x,y} : Set ℝ)) (hB : 0 < B) (hx : Point z)
+    (ha : a+w = splitAt x y) (hl : g ≤ splitAt x y + L)
+    (hk : Spelling.dueOnes x y g < k+1) (hn : splitAt x y ≤ n) (hg : n < g)
+    (hb : n = splitAt x y ∨ letter x n = true) :
+    spend B (gaussMap^[a] z) (n-a) + surcharge L ≤
+      (↑(w+k):ℝ)*B + extraFee L := by
+  simpa using pay_with le_rfl he hz hB hx ha hl (allowed_of_due le_rfl hk) hn hg hb
 
 end
 end Tidal.Deadline

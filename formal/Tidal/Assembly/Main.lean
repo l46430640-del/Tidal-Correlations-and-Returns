@@ -9,7 +9,7 @@ import Tidal.Assembly.Slope
 import Tidal.Assembly.Slow
 import Tidal.Assembly.Frequencies
 import Tidal.Assembly.Targets
-import Tidal.Assembly.Third
+import Tidal.Assembly.Attainment
 import Tidal.Assembly.Threshold
 import Tidal.Assembly.Timing
 import Tidal.Pattern.Signals
@@ -55,6 +55,9 @@ structure Assembly.Evidence {δ d C σ : ℝ} {u : Flux.Base} {S : Set ℝ}
   universal : N.Universal
   autonomous : N.Autonomous
   guessing : N.Guessing
+  optimal : N.Optimal
+  forecastLaw : N.ForecastLaw
+  sharpLoss : N.SharpLoss
   replay : N.Replay
   unavoidable : N.Unavoidable
   memory : N.MemoryLimit
@@ -115,6 +118,8 @@ theorem exists_assembled_letter_for (hδ : 0 < δ) (hw : ∀ n i, w n i ∈ Icc 
   have hu := hlag.universal ha.buffer hprep hcount
   have hbells := hu.autonomous
   have hguess := hlag.guessing ha.buffer hprep hcount
+  have hopt := hlag.optimal ha.buffer hprep hcount hm
+  have htriple := h.tripleLoss hcount hm hs hf
   have hreplay := h.replay ha.buffer hm hs hf
   have hvolume := hp.trans_le (measure_mono (he.trans hk))
   have hfork := h.fork hcount hm hs hf
@@ -131,8 +136,10 @@ theorem exists_assembled_letter_for (hδ : 0 < δ) (hw : ∀ n i, w n i ∈ Icc 
       fun l B _ => N.forecast l B,h.one_pair,N.budgets,h.frontier hlag hm hs hf,
       h.threshold hlag hm hs hf,h.minimax hcount hm hs hf,hdelay,
       hupper,hupper.marginal,hrates,hdelay.lower hm,hpaired,hexact,
-      h.tripleLoss hcount hm hs hf,hfork,hfork.priority hm,
-      hb,hd',hd'.obstruction,h.identify hprep,hj,hu,hbells,hguess,
+      htriple,hfork,hfork.priority hm,
+      hb,hd',hd'.obstruction,h.identify hprep,hj,hu,hbells,hguess,hopt,
+      h.forecastLaw hopt heq hd'.obstruction htriple hm hvolume,
+      h.sharpLoss ha.buffer hm hs hf hd'.obstruction htriple hreplay,
       hreplay,hreplay.unavoidable hexact hm,h.memory ha.buffer hm hs hf hdelay,
       hrec,h.storage hrec hcomp hbells hvolume,hdig,hsim,hem,heq,
       h.automatic hu,hcomp,

@@ -12,12 +12,12 @@ open scoped ENNReal Classical
 Form the residual using the early reading here and the late reading there. -/
 
 open Pencil Calibration
-variable {A C x y a : ℝ} {S : Set ℝ} {w : ℕ → ℝ}
-variable (b : Logbook A C x) (c : Logbook A C y)
+variable {A C A' C' x y a : ℝ} {S : Set ℝ} {w : ℕ → ℝ}
+variable (b : Logbook A C x) (c : Logbook A' C' y)
 
 def residuals (i : ℕ) := crosscheck b c i i
 
-theorem synchronized (d : Logbook A C x) (hr : Watch.Regular S) (hx : x ∈ S)
+theorem synchronized (d : Logbook A' C' x) (hr : Watch.Regular S) (hx : x ∈ S)
     (ha : 0 < a) (hl : a < h) :
     ∀ᶠ i in atTop, |residuals b d i| ≤ Timing.precision a i := by
   filter_upwards [b.chain.precise hr hx ha hl b.early_precision,
@@ -31,7 +31,7 @@ theorem synchronized (d : Logbook A C x) (hr : Watch.Regular S) (hx : x ∈ S)
   unfold residuals crosscheck
   linarith only [hu,hh.2,Timing.precision_pos a i]
 
-theorem decimal_test (d : Logbook A C x) (hr : Watch.Regular S) (hx : x ∈ S) :
+theorem decimal_test (d : Logbook A' C' x) (hr : Watch.Regular S) (hx : x ∈ S) :
     Tendsto (fun i => residuals b d i/(1/10^(i+1))) atTop (𝓝 0) := by
   have hp := half_pos Entropy.hpos
   refine squeeze_zero_norm' ?_ (Timing.smaller hp)

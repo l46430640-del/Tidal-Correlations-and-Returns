@@ -35,6 +35,22 @@ theorem change_density {P : State → Prop} {T : ℝ} (h : ∀ᵐ s ∂volume, P
 
 variable {C σ : ℝ}
 
+theorem members {F : Base → Set ℝ} (hm : MeasurableSet {z : Base × ℝ | z.2 ∈ F z.1}) :
+    ∀ᵐ z ∂(volume.prod volume : Measure (Base × ℝ)), z.2 ∈ F z.1 → 0 < volume (F z.1) := by
+  have hv : Measurable fun u => volume (F u) :=
+    measurable_measure_prodMk_left (ν := volume) hm
+  apply (Measure.ae_prod_iff_ae_ae (show MeasurableSet
+      {z : Base × ℝ | z.2 ∈ F z.1 → 0 < volume (F z.1)} from
+    by
+      simp_rw [imp_iff_not_or]
+      exact hm.compl.union (measurableSet_lt measurable_const (hv.comp measurable_fst)))).mpr
+  refine Eventually.of_forall fun u => ?_
+  by_cases hp : 0 < volume (F u)
+  · exact Eventually.of_forall fun l _ => hp
+  have hh : ∀ᵐ l ∂volume, l ∉ F u :=
+    ae_iff.mpr (by simpa only [not_not] using! nonpos_iff_eq_zero.mp (not_lt.mp hp))
+  exact hh.mono fun l hl hv => False.elim (hl hv)
+
 theorem positive (C σ : ℝ) : ∀ᵐ z ∂(volume.prod volume : Measure (Base × ℝ)),
     z.2 ∈ selected C σ z.1 → 0 < volume (selected C σ z.1) := by
   have hs : MeasurableSet (side σ) := (isClosed_le continuous_const
@@ -42,19 +58,7 @@ theorem positive (C σ : ℝ) : ∀ᵐ z ∂(volume.prod volume : Measure (Base 
   have hm : MeasurableSet {z : Base × ℝ | z.2 ∈ selected C σ z.1} :=
     measurable_datum (((measurable_domain C).inter hs).inter
       (cont_r.measurable measurableSet_Ioo))
-  have hv : Measurable fun u => volume (selected C σ u) :=
-    measurable_measure_prodMk_left (ν := volume) hm
-  apply (Measure.ae_prod_iff_ae_ae (show MeasurableSet
-      {z : Base × ℝ | z.2 ∈ selected C σ z.1 → 0 < volume (selected C σ z.1)} from
-    by
-      simp_rw [imp_iff_not_or]
-      exact hm.compl.union (measurableSet_lt measurable_const (hv.comp measurable_fst)))).mpr
-  refine Eventually.of_forall fun u => ?_
-  by_cases hp : 0 < volume (selected C σ u)
-  · exact Eventually.of_forall fun l _ => hp
-  have hh : ∀ᵐ l ∂volume, l ∉ selected C σ u :=
-    ae_iff.mpr (by simpa only [not_not] using! nonpos_iff_eq_zero.mp (not_lt.mp hp))
-  exact hh.mono fun l hl hv => False.elim (hl hv)
+  exact members hm
 
 def Population (C : ℝ) (x : State) :=
   x ∈ domain C → reading x ∈ window → Eligible C (x 0) →

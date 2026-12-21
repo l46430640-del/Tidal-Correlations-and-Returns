@@ -1,4 +1,5 @@
 import Tidal.Rest.Clock
+import Tidal.Still.Zero
 
 open Set Filter Topology Real
 namespace Tidal.Rest
@@ -62,7 +63,15 @@ theorem exceptional (h : Tail o C) (hv : Geodesic o θ v) (hm : ¬ moving o c (�
   have hs := Uniqueness.scale_pos hx
   have hb := base_pos hx (θ t)
   have hr : v t = frameAt o a t (θ t) (p t 1) := hv.representation c ht
-  have hl := Uniqueness.vertical_small h hp hq hm.1 hm.2.1 hm.2.2 ht
+  have hρ := tendsto_pi_nhds.mp hq.tends 1
+  rw [hm.2.2] at hρ
+  have hl : |Uniqueness.vertical o p t| ≤ 2*budget o t := by
+    apply (Still.transverse hp hm.1 hm.2.1 hρ ht).trans
+    have hu : o.R t / o.h t ≤ exp (-(o.T t/2)) := by
+      rw [div_le_iff₀ (o.hpos hx),mul_comm]
+      exact (h.speed hx).trans (mul_le_mul_of_nonneg_right (o.n_lt hx).le (exp_pos _).le)
+    unfold Tidal.Data.budget reach
+    linarith only [hu]
   rw [hr]
   simp only [frameAt,Sky.L,hm.1,hm.2.1,mul_zero,sub_zero,zero_div,true_and]
   rw [Uniqueness.vertical,abs_div,abs_of_pos hs,div_le_iff₀ hs] at hl

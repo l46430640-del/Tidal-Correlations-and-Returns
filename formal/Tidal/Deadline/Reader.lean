@@ -13,9 +13,9 @@ open Subsequence (letter)
 
 variable {A C d B η x y z ε M r : ℝ} {a w k L : ℕ}
 
-theorem Clear.through {g : ℕ} (h : Clear A C d B η x y ε M (extraFee L) w (w+k))
+theorem Clear.through_with {g : ℕ} (h : Clear A C d B η x y ε M (extraFee L) w (w+k))
     (heq : g ≤ gap x y) (ha : a+w = splitAt x y) (hn : splitAt x y < g)
-    (hl : g ≤ splitAt x y+L) (hk : dueOnes x y g < k+1)
+    (hl : g ≤ splitAt x y+L) (hk : Allowed x y g k (bonus a))
     (hz : z ∈ ({x,y} : Set ℝ)) (hd : |r-gaussMap^[a] z| ≤ 8*exp (-M)) :
     r ∈ Ioo (0:ℝ) 1 ∧ Alert.through r (gaussMap^[a] z) (g-a) := by
   have hi : a ≤ splitAt x y := (Nat.le_add_right ..).trans_eq ha
@@ -36,7 +36,7 @@ theorem Clear.through {g : ℕ} (h : Clear A C d B η x y ε M (extraFee L) w (w
     rcases (show z = x ∨ z = y by simpa using hz) with rfl|rfl
     · exact h.points.1
     exact h.points.2
-  obtain ⟨hu,_,htail⟩ := h.guide a he hi _ hz (p-a) L (pay_to heq hz hb hz' ha hl hk hp hg h₁) r hd
+  obtain ⟨hu,_,htail⟩ := h.spare a he hi _ hz (p-a) L (pay_with (bonus_nonneg a) heq hz hb hz' ha hl hk hp hg h₁) r hd
   rcases le_or_gt i (p-a) with ht'|ht'
   · exact ⟨(hu.2 i ht').1,fun _ => (hu.2 i ht').2⟩
   obtain ⟨j,rfl⟩ := Nat.exists_eq_add_of_le (show p-a+1 ≤ i by omega)
@@ -50,6 +50,13 @@ theorem Clear.through {g : ℕ} (h : Clear A C d B η x y ε M (extraFee L) w (w
   refine ⟨he'.1,fun hg' => ?_⟩
   rw [next r,← next z,← add_assoc a,next z (a+_)]
   exact he'.2 (hb j (by omega))
+
+theorem Clear.through {g : ℕ} (h : Clear A C d B η x y ε M (extraFee L) w (w+k))
+    (heq : g ≤ gap x y) (ha : a+w = splitAt x y) (hn : splitAt x y < g)
+    (hl : g ≤ splitAt x y+L) (hk : dueOnes x y g < k+1)
+    (hz : z ∈ ({x,y} : Set ℝ)) (hd : |r-gaussMap^[a] z| ≤ 8*exp (-M)) :
+    r ∈ Ioo (0:ℝ) 1 ∧ Alert.through r (gaussMap^[a] z) (g-a) := by
+  exact h.through_with heq ha hn hl (allowed_of_due (bonus_nonneg a) hk) hz hd
 
 end
 end Tidal.Deadline

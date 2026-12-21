@@ -49,7 +49,7 @@ theorem regular (a : ℝ) : ∀ᵐ z ∂area, ContinuousAt (test a) z := by
   filter_upwards [hc.eventually (lt_mem_nhds hh)] with p hp
   exact (if_neg (not_le_of_gt hp)).symm
 
-theorem limit {x y A C : ℝ} (p : PairData x y) (b : Logbook A C x) (c : Logbook A C y)
+theorem limit {x y A C A' C' : ℝ} (p : PairData x y) (b : Logbook A C x) (c : Logbook A' C' y)
     {s t : Ranks.Alignment} (hs : Matching s t) (a : ℝ) :
     Tendsto (Ranks.mean (test a) b.rank c.rank s t) atTop (𝓝 (∫ z, test a z ∂area)) := by
   exact p.continuous.area_limit b.follows c.follows hs

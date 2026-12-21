@@ -35,8 +35,8 @@ theorem harmonic_ratio :
   field_simp
   ring
 
-theorem Reliable.logarithmic {A C x y : ℝ}
-    (r : Reliable (power 1) (x,y)) (b : Logbook A C x) (c : Logbook A C y) :
+theorem Reliable.logarithmic {A C A' C' x y : ℝ}
+    (r : Reliable (power 1) (x,y)) (b : Logbook A C x) (c : Logbook A' C' y) :
     Tendsto (fun n => (count b c (power 1) n:ℝ)/log n) atTop (𝓝 coefficient) := by
   have hh := (r.shrinking (power_mem zero_le_one) b c critical_zero critical_growth).mul
     harmonic_ratio

@@ -61,44 +61,61 @@ def gapSum (M : Mat) :=
   (Dial.large M-Dial.middle M)^2 + (Dial.middle M-Dial.small M)^2 +
     (Dial.large M-Dial.small M)^2
 
-theorem gaps (M : Mat) (hq : 1 < Dial.q M) :
-    ‖Precision.invariant M‖^2 = 2*gapSum M := by
-  obtain ⟨u,v,w,hs⟩ := Spectral.sorted (Dial.I M) (Dial.J M)
+theorem middle_sorted (M : Mat) (hq : 1 < Dial.q M) {u v w : ℂ}
+    (hs : Spectral.Sorted (Dial.I M) (Dial.J M) u v w) : Dial.middle M = ‖u‖^2 := by
   have hv : v ≠ 0 := by
     rintro rfl
     norm_num [Dial.q,(Dial.ordered hs).1] at hq
   have hw := (norm_pos_iff.mpr hv).trans_le (hs.lower.trans hs.upper)
-  have hm : Dial.middle M = ‖u‖^2 := by
-    rw [Dial.middle,(Dial.ordered hs).1,(Dial.ordered hs).2,← hs.prod,norm_mul,norm_mul]
-    have := norm_pos_iff.mpr hv
-    field_simp
+  rw [Dial.middle,(Dial.ordered hs).1,(Dial.ordered hs).2,← hs.prod,norm_mul,norm_mul]
+  have := norm_pos_iff.mpr hv
+  field_simp
+
+theorem gaps_sorted (M : Mat) {u v w : ℂ}
+    (hs : Spectral.Sorted (Dial.I M) (Dial.J M) u v w) :
+    ‖Precision.invariant M‖^2 =
+      2*((‖w‖^2-‖u‖^2)^2 + (‖u‖^2-‖v‖^2)^2 + (‖w‖^2-‖v‖^2)^2) := by
   have hu : u = -(v+w) := by linear_combination hs.sum
   have he : Precision.invariant M = 2*(v*v+v*w+w*w) := by
     rw [← mul_div_cancel₀ (Precision.invariant M) (two_ne_zero : (2:ℂ) ≠ 0)]
     change 2*Dial.I M = _
     rw [← hs.pair,hu]
     ring
-  rw [gapSum,hm,(Dial.ordered hs).1,(Dial.ordered hs).2,hu,he]
+  rw [hu,he]
   simp only [norm_neg,← Complex.normSq_eq_norm_sq,Complex.normSq_apply,
     Complex.add_re,Complex.add_im,Complex.mul_re,Complex.mul_im,Complex.re_ofNat,Complex.im_ofNat]
   ring
 
+theorem gaps (M : Mat) (hq : 1 < Dial.q M) :
+    ‖Precision.invariant M‖^2 = 2*gapSum M := by
+  obtain ⟨u,v,w,hs⟩ := Spectral.sorted (Dial.I M) (Dial.J M)
+  rw [gapSum,middle_sorted M hq hs,(Dial.ordered hs).1,(Dial.ordered hs).2]
+  exact gaps_sorted _ hs
+
 def distance (M : Mat) :=
   √(gapSum M/(Optics.power M + √(Optics.power M^2-2*gapSum M)))
 
-theorem distance_eq (M : Mat) (hq : 1 < Dial.q M) : distance M = Cost.clearance M := by
-  have h := shape_regular M hq
-  have hi : 0 < ‖Precision.invariant M‖ := norm_pos_iff.mpr fun h' => h (by
-    simp [special,show Matrix.trace (M^2) = 0 from h'])
-  have hp := hi.trans_le (Precision.shadow M)
-  have hc : 0 ≤ Precision.slack M := sqrt_nonneg _
+theorem gap_clearance (M : Mat) {c : ℝ} (hc : ‖Precision.invariant M‖^2 = 2*c) :
+    √(c/(Optics.power M + √(Optics.power M^2-2*c))) = Cost.clearance M := by
+  have hi := norm_nonneg (Precision.invariant M)
+  have hp := hi.trans (Precision.shadow M)
+  have hn : 0 ≤ Precision.slack M := sqrt_nonneg _
   have hs : Precision.slack M ^ 2 = Optics.power M^2-‖Precision.invariant M‖^2 :=
-    sq_sqrt (sub_nonneg.mpr (pow_le_pow_left₀ hi.le (Precision.shadow M) 2))
-  rw [distance,← gaps M hq,← Precision.slack,← sqrt_sq (Cost.clearance_nonneg M),
-    Cost.clearance_sq]
+    sq_sqrt (sub_nonneg.mpr (pow_le_pow_left₀ hi (Precision.shadow M) 2))
+  rw [← hc,← Precision.slack,← sqrt_sq (Cost.clearance_nonneg M),Cost.clearance_sq]
   congr 1
+  rcases hp.eq_or_lt with hh|hh
+  · have hq := hi.antisymm ((Precision.shadow M).trans hh.ge)
+    rw [← hq,← hh] at hs
+    rw [← hq] at hc
+    have : Precision.slack M = 0 := by nlinarith
+    rw [← hh,this,show c = 0 by linarith]
+    norm_num
   rw [div_eq_iff (by positivity : Optics.power M + Precision.slack M ≠ 0)]
-  linear_combination hs/2 - (gaps M hq)/2
+  linear_combination hs/2 - hc/2
+
+theorem distance_eq (M : Mat) (hq : 1 < Dial.q M) : distance M = Cost.clearance M :=
+  gap_clearance _ (gaps M hq)
 
 def fromGaps (N : Mat) := Snapshot.budget 0 (log (distance N)/2)
 

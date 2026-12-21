@@ -1,5 +1,5 @@
 import Tidal.Statistics.Pointwise
-import BianchiIX.Statistics.GaussErgodic
+import Tidal.Statistics.Domination
 import Mathlib.MeasureTheory.Measure.Prod
 open BianchiIX Filter MeasureTheory Set
 open scoped Topology ENNReal
@@ -27,14 +27,6 @@ private theorem pullback_word (h : ∀ x, gaussMap ⁻¹' A (T x) = A x)
     rw [List.length_cons, Function.iterate_succ_apply] at hm
     exact ih (T x) hw' hm
 
-private theorem mass_lower {s : Set ℝ} (hs : MeasurableSet s) :
-    gaussMeasure s * ENNReal.ofReal (Real.log 2) ≤ volume (Ioo (0 : ℝ) 1 ∩ s) := by
-  have h := Measure.le_iff'.mp gaussMeasure_bounds.2 s
-  rw [Measure.smul_apply, smul_eq_mul, Measure.restrict_apply hs, inter_comm] at h
-  refine (mul_le_mul_left h _).trans ?_
-  rw [mul_right_comm, ← ENNReal.ofReal_mul (one_div_pos.mpr log_two_pos).le,
-    one_div_mul_cancel log_two_pos.ne', ENNReal.ofReal_one, one_mul]
-
 private theorem section_mass (hA : ∀ x, MeasurableSet (A x))
     (h : ∀ x, gaussMap ⁻¹' A (T x) = A x) (x : X) :
     gaussMeasure (A (T x)) = gaussMeasure (A x) := by
@@ -43,46 +35,18 @@ private theorem section_mass (hA : ∀ x, MeasurableSet (A x))
 private theorem section_trivial (hA : ∀ x, MeasurableSet (A x))
     (h : ∀ x, gaussMap ⁻¹' A (T x) = A x) (x : X) :
     gaussMeasure (A x) = 0 ∨ gaussMeasure (A x)ᶜ = 0 := by
-  let U := Ioo (0 : ℝ) 1
-  let B := U ∩ A x
-  let c := gaussMeasure (A x) * ENNReal.ofReal (Real.log 2)
-  have hB : volume B ≠ ⊤ :=
-    ne_top_of_le_ne_top (by simp [U]) (measure_mono (show B ⊆ U from inter_subset_left))
-  let : (volume.restrict B).Regular := Measure.Regular.restrict_of_measure_ne_top hB
-  have hc (n : ℕ) : c ≤ volume (U ∩ A (T^[n] x)) := by
-    have he : gaussMeasure (A (T^[n] x)) = gaussMeasure (A x) := by
-      induction n with
-      | zero => rfl
-      | succ n ih => rw [Function.iterate_succ_apply', section_mass hA h, ih]
-    simpa only [he] using mass_lower (hA (T^[n] x))
-  have dom : ((1 / 2 : ℝ≥0∞) * c) • volume.restrict U ≤ volume.restrict B := by
-    apply measure_le_of_gaussCylinder_bounds
-    · apply Measure.ae_smul_measure_le
-      exact (ae_restrict_mem measurableSet_Ioo).and
-        (volume_restrict_absolutelyContinuous_gaussMeasure.ae_le ae_gaussMeasure_irrational)
-    intro w _ hw
-    have hwU : gaussCylinder w ⊆ U := by
-      rintro _ ⟨y, hy, rfl⟩
-      exact gaussWord_mem_open_unit w hw hy
-    rw [Measure.smul_apply, smul_eq_mul, Measure.restrict_apply (measurableSet_gaussCylinder w),
-      Measure.restrict_apply (measurableSet_gaussCylinder w), inter_eq_left.mpr hwU, mul_right_comm]
-    refine (mul_le_mul_right (hc w.length) _).trans ?_
-    refine (gaussWord_image_measure_ge w hw
-      (measurableSet_Ioo.inter (hA (T^[w.length] x))) inter_subset_left).trans ?_
-    apply measure_mono
-    rintro _ ⟨y, ⟨hy, hm⟩, rfl⟩
-    exact ⟨⟨y, hy, rfl⟩, gaussWord_mem_open_unit w hw hy, pullback_word h x w hw hy hm⟩
-  have hempty : (A x)ᶜ ∩ B = ∅ := by
-    ext y
-    simp only [B, mem_inter_iff, mem_compl_iff, mem_empty_iff_false]
-    tauto
-  have hz := Measure.le_iff'.mp dom (A x)ᶜ
-  rw [Measure.smul_apply, smul_eq_mul, Measure.restrict_apply (s := B) (hA x).compl, hempty,
-    measure_empty] at hz
-  rcases mul_eq_zero.mp (le_antisymm hz bot_le) with hzero | hzero
-  · have hcz : c = 0 := (mul_eq_zero.mp hzero).resolve_left (by norm_num)
-    exact Or.inl ((mul_eq_zero.mp hcz).resolve_right (ENNReal.ofReal_pos.mpr log_two_pos).ne')
-  · exact Or.inr (gaussMeasure_absolutelyContinuous hzero)
+  by_cases hx : gaussMeasure (A x) = 0
+  · exact Or.inl hx
+  right
+  have hc := mul_ne_zero hx (ENNReal.ofReal_pos.mpr log_two_pos).ne'
+  apply full_section (hA x) hc
+  intro w hw
+  refine ⟨A (T^[w.length] x),hA _,?_,fun _ hy hm => pullback_word h x w hw hy hm⟩
+  have he (n : ℕ) : gaussMeasure (A (T^[n] x)) = gaussMeasure (A x) := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [Function.iterate_succ_apply', section_mass hA h, ih]
+  simpa only [he] using gauss_volume_lower (hA (T^[w.length] x))
 
 private theorem null_of_sections [MeasurableSpace X] {μ : Measure X} {E : Set (X × ℝ)}
     (hE : MeasurableSet E) (h : ∀ᵐ x ∂μ, gaussMeasure (Prod.mk x ⁻¹' E) = 0) :

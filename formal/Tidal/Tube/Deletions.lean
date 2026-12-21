@@ -15,8 +15,8 @@ being paired need not have the same era index. -/
 
 open Letter
 
-variable {x y A C η : ℝ} {s t : Ranks.Alignment} {w z : ℕ → ℝ}
-variable (b : Logbook A C x) (c : Logbook A C y)
+variable {x y A C A' C' η : ℝ} {s t : Ranks.Alignment} {w z : ℕ → ℝ}
+variable (b : Logbook A C x) (c : Logbook A' C' y)
 
 theorem measured_pass (u : ℝ) (i j : ℕ) :
     pass u (phaseP (b.P i),c.reading j) =

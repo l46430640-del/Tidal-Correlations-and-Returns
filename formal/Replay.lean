@@ -47,8 +47,14 @@ def main : IO Unit := do
         throw <| IO.userError s!"Missing declaration {ci.name} after replay of {m}"
     count := count + 1
     if count % 100 == 0 then IO.println s!"{count} modules through {m}"
-  for name in [`Tidal.AreaWave.existence, `Tidal.Letter.exists_full_letter,
-      `Tidal.Letter.exists_assembled_letter] do
-    unless (checked.toKernelEnv.find? name).any (·.isTheorem) do
-      throw <| IO.userError s!"Theorem {name} was not replayed"
+  let mut audited := 0
+  let audit ← IO.FS.readFile "Audit.lean"
+  for line in audit.splitOn "\n" do
+    if line.startsWith "#print axioms Tidal." then
+      let name := (line.drop "#print axioms ".length).trimAscii.toString.toName
+      unless (checked.toKernelEnv.find? name).any (·.isTheorem) do
+        throw <| IO.userError s!"Theorem {name} was not replayed"
+      audited := audited + 1
+  if audited == 0 then throw <| IO.userError "Missing explicit theorem checks"
+  IO.println s!"Verified {audited} audited theorem names in the replayed environment."
   IO.println s!"Replayed {count} modules ({safe} safe entries, including {proofs} theorems)."

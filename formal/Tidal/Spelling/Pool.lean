@@ -59,20 +59,19 @@ private theorem strip_start (hy : Point y) (hb : letter y n = true) :
   have hj : (3:ℝ) ≤ digit y n := by exact_mod_cast (show 3 ≤ digit y n by omega)
   linarith only [hj,(hy.iter (n+1)).1.1]
 
-private theorem periphery (hf : Financed σ x n S L True)
-    (ha : ∀ y ∈ S, Point y) (hc : ∀ y ∈ S, y ∈ cyl x n) (hd : 1000000000 ≤ digit x n)
+theorem periphery {T : ℝ} (ht : 0 < T) (hf : Financed σ x n S L True)
+    (ha : ∀ y ∈ S, Point y) (hc : ∀ y ∈ S, y ∈ cyl x n) (hd : T ≤ digit x n)
     (hy : y ∈ S) :
-    1/(recip y n+past x n) ≤ Q x n^2*L+1/1000000000 := by
+    1/(recip y n+past x n) ≤ Q x n^2*L+1/T := by
   have hq := sq_pos_of_pos (Q_pos x n)
   rw [← sub_le_iff_le_add,← div_le_iff₀' hq]
   refine hf y hy _ (fun z hz hz' he => ?_)
   rw [div_le_iff₀' hq,coordinate (ha _ hy) hz.other (hc _ hy) hz']
   refine le_trans ?_ (le_abs_self _)
   apply sub_le_sub_left
-  apply one_div_le_one_div_of_le (by norm_num)
-  have hv : (1000000000:ℝ) ≤ digit x n := by exact_mod_cast hd
+  apply one_div_le_one_div_of_le ht
   rw [recip,hz.other.reciprocal,he trivial]
-  linarith only [hv,(hz.other.iter (n+1)).1.1,(past_range x n).1]
+  linarith only [hd,(hz.other.iter (n+1)).1.1,(past_range x n).1]
 
 /-- If the old digit is large and even one new digit is small,
 place all exits at this depth in a common interval. -/
@@ -111,7 +110,7 @@ theorem pooled {r : ℝ} (hr' : 0 ≤ r) (hf : Financed σ x n S L True) (hk : 0
   have hi : 1/(Q x n^2*L+1/1000000000)-p ≤ b := by
     refine le_csInf hr ?_
     rintro _ ⟨y,hy,rfl⟩
-    have h := periphery hf ha hc hd hy
+    have h := periphery (by norm_num : (0:ℝ) < 1000000000) hf ha hc (by exact_mod_cast hd) hy
     have he : 0 < recip y n+p := by linarith [hmin _ hy]
     rw [sub_le_iff_le_add,div_le_iff₀ ht,mul_comm]
     exact (div_le_iff₀ he).mp h

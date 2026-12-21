@@ -27,8 +27,7 @@ theorem first_order (hl : Tendsto (horizon o) atTop (𝓝 l))
     (hp : Flight o (mark o c m k) p) :
     ∃ r, Tendsto (fun t => p t 1) atTop (𝓝 r) ∧
       Tendsto (fun t => (p t 1-r)/(2*o.n t)) atTop (𝓝 (k-offset o c*m)) := by
-  obtain ⟨g⟩ := exists_gauge hp.zero c
-  obtain ⟨r,hr,he⟩ := g.kick hp
+  obtain ⟨r,hr,he⟩ := correction hp
   have hu := (((hl.const_sub l).const_mul (gain m)).add_const (6*|m|)).mul o.h_zero
   rw [mul_zero] at hu
   refine ⟨r,hr,?_⟩
@@ -38,18 +37,13 @@ theorem first_order (hl : Tendsto (horizon o) atTop (𝓝 l))
   have hs := hp.zero.le.trans ht
   have hn := o.npos hs
   have hh := o.hpos hs
-  obtain ⟨hb,hc⟩ := g.memory_bounds hs (p t 0)
-  have hq : |m*g.memory t (p t 0)| ≤ |m| *(6*o.n t*o.h t) := by
-    rw [abs_mul,abs_of_nonneg ((by positivity : 0 ≤ 3/2*o.n t^2).trans hb)]
-    exact mul_le_mul_of_nonneg_left hc (abs_nonneg _)
   have hg : 0 < gain m := by unfold gain; positivity
   have hi := mul_le_mul_of_nonneg_left
     (mul_le_mul_of_nonneg_right (area_bound hp.zero hl ht) hh.le) hg.le
   have ht' := abs_le.mp (he t ht)
-  have hf := abs_le.mp hq
   rw [Real.norm_eq_abs,div_sub' (by positivity : 2*o.n t ≠ 0),abs_div,
     abs_of_pos (by positivity : 0 < 2*o.n t),div_le_iff₀ (by positivity),abs_le]
-  constructor <;> linarith only [ht',hf,hi,mul_pos hg (mul_pos (o.rpos hs) hh),
+  constructor <;> linarith only [ht',hi,mul_pos hg (mul_pos (o.rpos hs) hh),
     mul_nonneg (abs_nonneg m) (mul_pos hn hh).le]
 
 end

@@ -76,8 +76,8 @@ theorem expected_limit (hw : 0 ≤ w) (h : Tendsto w atTop (𝓝 0)) (hd : ¬Sum
   field_simp
   ring
 
-theorem Reliable.shrinking {A C x y : ℝ}
-    (r : Reliable w (x,y)) (hw : ∀ i, w i ∈ I) (b : Logbook A C x) (c : Logbook A C y)
+theorem Reliable.shrinking {A C A' C' x y : ℝ}
+    (r : Reliable w (x,y)) (hw : ∀ i, w i ∈ I) (b : Logbook A C x) (c : Logbook A' C' y)
     (h : Tendsto w atTop (𝓝 0)) (hd : ¬Summable w) :
     Tendsto (fun n => (count b c w n:ℝ)/budget w n) atTop (𝓝 coefficient) := by
   have ht := expected_grows hw hd
