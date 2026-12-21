@@ -2,7 +2,9 @@
 
 Both manuscripts cite [the proof sources at `a036b65`](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/tree/a036b65ba897ccaee034a803cf6795bb14e1100e/formal). The Git tree of `formal/` is `1f26a4ac3c5abd8d905a5fe6d1f35517491b2fe1`. The [long paper index](../formal/RETURNS.md) and the [Letter guide](../formal/README.md#from-the-letter-to-lean) use the same revision.
 
-The [GitHub Actions workflow](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/workflows/verify.yml) runs on a fresh Linux runner when the proof sources change on the main branch. It checks the inventory, builds the libraries, audits the axioms and replays the proofs with the Lean kernel.
+**[GitHub Actions run #2](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/runs/50716263156) passed on 21 December 2026** in 1 h 3 min 49 s. The [verification job](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/runs/50716263156/job/156498025703) ran on a fresh Ubuntu 24.04 runner. It checked both guides, fetched the locked dependencies and the required mathlib cache, built the proof libraries with warnings treated as errors, audited the axioms and replayed the proofs with the Lean kernel.
+
+The [revision checked by the workflow](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/tree/5c16a66171f1bb0741bff7168dc33f796898955c) contains the [two preprints](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/tree/5c16a66171f1bb0741bff7168dc33f796898955c/preprints) and exactly the same `formal/` tree as the version cited in both papers. See the [workflow at that revision](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/blob/5c16a66171f1bb0741bff7168dc33f796898955c/.github/workflows/verify.yml).
 
 ## Local verification
 

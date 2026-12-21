@@ -23,7 +23,7 @@ Both figures show analytic results. The papers use no external dataset.
 
 ## Verification
 
-Both papers cite [the same Lean 4.33.1 sources](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/tree/a036b65ba897ccaee034a803cf6795bb14e1100e/formal). The [verification record](verification/README.md) gives the proof tree, [kernel replay](verification/lean-4.33.1.txt#L5703), [checksums](verification/SHA256SUMS) and [GitHub Actions workflow](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/workflows/verify.yml).
+Both papers cite [the same Lean 4.33.1 sources](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/tree/a036b65ba897ccaee034a803cf6795bb14e1100e/formal). [GitHub Actions run #2](https://github.com/l46430640-del/Tidal-Correlations-and-Returns/actions/runs/50716263156) verified that proof tree on a fresh Linux runner. The [verification record](verification/README.md) links the revisions, [kernel replay](verification/lean-4.33.1.txt#L5703) and [checksums](verification/SHA256SUMS).
 
 To check the source inventory, dependency pins and both theorem guides in a Git checkout, use Python 3.11 or later from the repository root.
 
